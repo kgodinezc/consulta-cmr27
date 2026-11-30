@@ -3,7 +3,9 @@
  *
  * Guarda los comentarios, categorías y resúmenes del portal, y reenvía las
  * preguntas a la API de Claude con la clave guardada aquí (nunca en el sitio).
- * Todas las llamadas exigen el código de acceso del equipo.
+ * Cada persona entra con su código personal; los permisos de cada usuario
+ * (comentar, categorizar, preguntar a Claude, moderar, administrar) se guardan
+ * en la hoja Usuarios y se verifican aquí en cada llamada.
  *
  * Instalación: ver README.md del repositorio (menú "CMR-27" > "1. Configurar").
  */
@@ -11,8 +13,10 @@
 var HOJAS = {
   ANOT: { nombre: 'Anotaciones', cols: ['clave', 'categoria', 'por', 'actualizado', 'resumen', 'resumenPor', 'resumenFecha'] },
   COM: { nombre: 'Comentarios', cols: ['id', 'fila', 'texto', 'autor', 'fecha'] },
-  PER: { nombre: 'Personas', cols: ['id', 'nombre', 'ultimaVez'] }
+  USR: { nombre: 'Usuarios', cols: ['id', 'nombre', 'codigoHash', 'comentar', 'categorizar', 'claude', 'moderar', 'admin', 'activo', 'creado', 'ultimaVez'] }
 };
+// Permisos por usuario (columnas de la hoja Usuarios). Todo usuario activo puede leer los documentos.
+var PERMISOS = ['comentar', 'categorizar', 'claude', 'moderar', 'admin'];
 var MODELO = 'claude-opus-5-5';
 var LIMITE_DIARIO_PREDETERMINADO = 400; // llamadas a Claude por día (todo el equipo)
 
@@ -22,8 +26,9 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('CMR-27')
     .addItem('1. Configurar (primera vez)', 'configurar')
     .addItem('2. Guardar clave de la API de Claude', 'guardarClave')
-    .addItem('Cambiar código de acceso del equipo', 'cambiarCodigo')
-    .addItem('Ver código de acceso y uso de hoy', 'mostrarCodigo')
+    .addItem('Guardar llave de datos del sitio', 'guardarLlaveDatos')
+    .addItem('Crear administrador', 'crearAdministrador')
+    .addItem('Ver uso de hoy', 'mostrarUso')
     .addToUi();
 }
 
@@ -31,15 +36,33 @@ function configurar() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(HOJAS).forEach(function (k) { hoja_(ss, HOJAS[k]); });
   var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('CODIGO')) {
-    var ui = SpreadsheetApp.getUi();
-    var r = ui.prompt('Código de acceso del equipo', 'Escriba el código con que se cifraron los documentos del sitio (el que le entregó Claude).', ui.ButtonSet.OK_CANCEL);
-    if (r.getSelectedButton() !== ui.Button.OK || r.getResponseText().trim().length < 8) { ui.alert('Configuración cancelada: el código debe tener al menos 8 caracteres.'); return; }
-    props.setProperty('CODIGO', r.getResponseText().trim());
-  }
+  props.deleteProperty('CODIGO'); // versión anterior: código compartido
   if (!props.getProperty('LIMITE_DIARIO')) props.setProperty('LIMITE_DIARIO', String(LIMITE_DIARIO_PREDETERMINADO));
-  SpreadsheetApp.getUi().alert('Listo. Código de acceso del equipo: ' + props.getProperty('CODIGO') +
-    '\n\nSiguiente paso: menú CMR-27 > 2. Guardar clave de la API de Claude, y luego Implementar > Nueva implementación > Aplicación web.');
+  if (!props.getProperty('LLAVE_DATOS')) guardarLlaveDatos();
+  if (!filas_(ss, HOJAS.USR).some(function (u) { return si_(u.admin) && si_(u.activo); })) crearAdministrador();
+}
+
+function guardarLlaveDatos() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Llave de datos del sitio', 'Pegue la llave de datos (base64) que le entregó Claude. Con ella el servidor abre los documentos cifrados para los usuarios autorizados.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var k = r.getResponseText().trim();
+  if (Utilities.base64Decode(k).length !== 32) { ui.alert('La llave no es válida (deben ser 32 bytes en base64).'); return; }
+  PropertiesService.getScriptProperties().setProperty('LLAVE_DATOS', k);
+  ui.alert('Llave de datos guardada.');
+}
+
+function crearAdministrador() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Crear administrador', 'Nombre de la persona administradora:', ui.ButtonSet.OK_CANCEL);
+  var nombre = r.getResponseText().trim();
+  if (r.getSelectedButton() !== ui.Button.OK || !nombre) return;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var u = conBloqueo_(function () {
+    return guardarUsuario_(ss, { nombre: nombre, activo: true, nuevoCodigo: true,
+      permisos: { comentar: true, categorizar: true, claude: true, moderar: true, admin: true } });
+  });
+  ui.alert('Administrador creado.\n\nCódigo personal de ' + u.nombre + ': ' + u.codigo + '\n\nGuárdelo: no se vuelve a mostrar. Con él entra al sitio y administra los usuarios desde el botón «Equipo».');
 }
 
 function guardarClave() {
@@ -52,21 +75,11 @@ function guardarClave() {
   ui.alert('Clave guardada.');
 }
 
-function cambiarCodigo() {
-  var ui = SpreadsheetApp.getUi();
-  var r = ui.prompt('Nuevo código de acceso', 'Mínimo 8 caracteres. Debe coincidir con el código con que se cifran los documentos del sitio (pida a Claude que vuelva a cifrarlos).', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  var c = r.getResponseText().trim();
-  if (c.length < 8) { ui.alert('Muy corto (mínimo 8 caracteres).'); return; }
-  PropertiesService.getScriptProperties().setProperty('CODIGO', c);
-  ui.alert('Código cambiado.');
-}
-
-function mostrarCodigo() {
+function mostrarUso() {
   var p = PropertiesService.getScriptProperties();
-  SpreadsheetApp.getUi().alert('Código de acceso: ' + p.getProperty('CODIGO') +
-    '\nLlamadas a Claude hoy: ' + (Number(p.getProperty('USO_' + hoy_())) || 0) + ' de ' + p.getProperty('LIMITE_DIARIO') +
-    '\nClave de Claude guardada: ' + (p.getProperty('ANTHROPIC_API_KEY') ? 'sí' : 'no'));
+  SpreadsheetApp.getUi().alert('Llamadas a Claude hoy: ' + (Number(p.getProperty('USO_' + hoy_())) || 0) + ' de ' + p.getProperty('LIMITE_DIARIO') +
+    '\nClave de Claude guardada: ' + (p.getProperty('ANTHROPIC_API_KEY') ? 'sí' : 'no') +
+    '\nLlave de datos guardada: ' + (p.getProperty('LLAVE_DATOS') ? 'sí' : 'no'));
 }
 
 // ---------------------------------------------------------------- Web
@@ -79,73 +92,158 @@ function doPost(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, codigo: 'solicitud_invalida' }); }
   var props = PropertiesService.getScriptProperties();
-  if (!req || !props.getProperty('CODIGO') || String(req.codigo || '') !== props.getProperty('CODIGO')) {
-    return json_({ ok: false, codigo: 'codigo_invalido' });
-  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var u = autenticar_(ss, req && req.codigo);
+  if (!u) return json_({ ok: false, codigo: 'codigo_invalido' });
+  var P = u.permisos;
+  var no = { ok: false, codigo: 'sin_permiso' };
   try {
     switch (req.accion) {
+      case 'entrar':
+        marcarVisita_(ss, u.id);
+        return json_({ ok: true, usuario: { id: u.id, nombre: u.nombre, permisos: P }, llave: props.getProperty('LLAVE_DATOS') || null });
       case 'estado': return json_(estado_());
-      case 'anotacion': return json_(conBloqueo_(function () { return guardarAnotacion_(req); }));
-      case 'comentar': return json_(conBloqueo_(function () { return comentar_(req); }));
-      case 'borrarComentario': return json_(conBloqueo_(function () { return borrarComentario_(req); }));
-      case 'claude': return json_(claude_(req, props));
+      case 'anotacion': return json_(P.categorizar ? conBloqueo_(function () { return guardarAnotacion_(req, u); }) : no);
+      case 'comentar': return json_(P.comentar ? conBloqueo_(function () { return comentar_(req, u); }) : no);
+      case 'borrarComentario': return json_(conBloqueo_(function () { return borrarComentario_(req, u); }));
+      case 'claude': return json_(P.claude ? claude_(req, props) : no);
+      case 'usuarios': return json_(P.admin ? { ok: true, usuarios: listarUsuarios_(ss) } : no);
+      case 'guardarUsuario': return json_(P.admin ? conBloqueo_(function () { return { ok: true, usuario: guardarUsuario_(ss, req.datos || {}, u), usuarios: listarUsuarios_(ss) }; }) : no);
+      case 'borrarUsuario': return json_(P.admin ? conBloqueo_(function () { return borrarUsuario_(ss, req.id, u); }) : no);
       default: return json_({ ok: false, codigo: 'accion_desconocida' });
     }
   } catch (err) {
-    return json_({ ok: false, codigo: 'error_servidor', mensaje: String(err && err.message || err) });
+    return json_({ ok: false, codigo: err && err.codigo || 'error_servidor', mensaje: String(err && err.message || err) });
   }
+}
+
+// ---------------------------------------------------------------- Usuarios y permisos
+
+function hash_(codigo) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(codigo), Utilities.Charset.UTF_8));
+}
+
+function autenticar_(ss, codigo) {
+  if (!codigo || String(codigo).length < 8) return null;
+  var h = hash_(codigo);
+  var us = filas_(ss, HOJAS.USR);
+  for (var i = 0; i < us.length; i++) {
+    if (us[i].codigoHash === h && si_(us[i].activo)) return publico_(us[i]);
+  }
+  return null;
+}
+
+function publico_(u) {
+  var p = {};
+  PERMISOS.forEach(function (k) { p[k] = si_(u[k]); });
+  return { id: u.id, nombre: u.nombre, permisos: p, activo: si_(u.activo), creado: u.creado, ultimaVez: u.ultimaVez };
+}
+
+function listarUsuarios_(ss) {
+  return filas_(ss, HOJAS.USR).map(publico_);
+}
+
+function nuevoCodigo_() {
+  var abc = 'abcdefghjkmnpqrstuvwxyz23456789', out = 'cmr-';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
+  for (var i = 0; i < 12; i++) { out += abc[(bytes[i] + 256) % abc.length]; if (i === 3 || i === 7) out += '-'; }
+  return out;
+}
+
+function guardarUsuario_(ss, d, quien) {
+  var nombre = texto_(d.nombre, 80).trim();
+  if (!nombre) throw { codigo: 'nombre_vacio', message: 'Falta el nombre.' };
+  var us = filas_(ss, HOJAS.USR);
+  var actual = null;
+  for (var i = 0; i < us.length; i++) if (d.id && us[i].id === String(d.id)) actual = us[i];
+  if (d.id && !actual) throw { codigo: 'no_existe', message: 'Usuario no encontrado.' };
+  var p = d.permisos || {};
+  var fila = {
+    id: actual ? actual.id : 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 12),
+    nombre: nombre,
+    codigoHash: actual ? actual.codigoHash : '',
+    activo: d.activo === false ? 'FALSE' : 'TRUE',
+    creado: actual ? actual.creado : new Date().toISOString(),
+    ultimaVez: actual ? actual.ultimaVez : ''
+  };
+  PERMISOS.forEach(function (k) { fila[k] = p[k] ? 'TRUE' : 'FALSE'; });
+  if (quien && actual && actual.id === quien.id && (fila.admin !== 'TRUE' || fila.activo !== 'TRUE')) {
+    throw { codigo: 'propio_admin', message: 'No puede quitarse a sí mismo el permiso de administrador ni desactivarse.' };
+  }
+  var codigo = null;
+  if (!actual || d.nuevoCodigo) { codigo = nuevoCodigo_(); fila.codigoHash = hash_(codigo); }
+  upsert_(ss, HOJAS.USR, fila.id, fila);
+  var out = publico_(fila);
+  if (codigo) out.codigo = codigo; // se muestra una sola vez
+  return out;
+}
+
+function borrarUsuario_(ss, id, quien) {
+  if (String(id) === quien.id) return { ok: false, codigo: 'propio_admin', mensaje: 'No puede borrarse a sí mismo.' };
+  var h = hoja_(ss, HOJAS.USR);
+  var v = h.getDataRange().getValues();
+  for (var i = v.length - 1; i >= 1; i--) if (String(v[i][0]) === String(id)) { h.deleteRow(i + 1); break; }
+  return { ok: true, usuarios: listarUsuarios_(ss) };
+}
+
+function marcarVisita_(ss, id) {
+  var h = hoja_(ss, HOJAS.USR);
+  var v = h.getDataRange().getValues();
+  var col = HOJAS.USR.cols.indexOf('ultimaVez') + 1;
+  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === id) { h.getRange(i + 1, col).setValue(new Date().toISOString()); return; }
 }
 
 // ---------------------------------------------------------------- Datos compartidos
 
 function estado_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return { ok: true, anotaciones: filas_(ss, HOJAS.ANOT), comentarios: filas_(ss, HOJAS.COM), personas: filas_(ss, HOJAS.PER) };
+  return { ok: true, anotaciones: filas_(ss, HOJAS.ANOT), comentarios: filas_(ss, HOJAS.COM),
+    personas: filas_(ss, HOJAS.USR).map(function (u) { return { id: u.id, nombre: u.nombre }; }) };
 }
 
-function guardarAnotacion_(req) {
+function guardarAnotacion_(req, u) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var clave = texto_(req.clave, 200);
   if (!/^[A-Za-z0-9_~.-]+$/.test(clave)) return { ok: false, codigo: 'clave_invalida' };
   var d = req.datos || {};
-  persona_(ss, req.yo, req.nombre);
+  var previo = null;
+  filas_(ss, HOJAS.ANOT).forEach(function (a) { if (a.clave === clave) previo = a; });
+  previo = previo || {};
+  var cat = ['revisar', 'cuestionario', ''].indexOf(d.categoria || '') >= 0 ? (d.categoria || '') : '';
+  var cambioCat = cat !== (previo.categoria || '');
+  var resumen = texto_(d.resumen, 1500);
+  var cambioRes = resumen !== (previo.resumen || '');
   upsert_(ss, HOJAS.ANOT, clave, {
-    clave: clave, categoria: ['revisar', 'cuestionario', ''].indexOf(d.categoria || '') >= 0 ? (d.categoria || '') : '',
-    por: texto_(d.por, 64), actualizado: texto_(d.actualizado, 40), resumen: texto_(d.resumen, 1500),
-    resumenPor: texto_(d.resumenPor, 64), resumenFecha: texto_(d.resumenFecha, 40)
+    clave: clave, categoria: cat,
+    por: cambioCat ? u.id : (previo.por || ''), actualizado: cambioCat ? new Date().toISOString() : (previo.actualizado || ''),
+    resumen: resumen,
+    resumenPor: cambioRes ? u.id : (previo.resumenPor || ''), resumenFecha: cambioRes ? new Date().toISOString() : (previo.resumenFecha || '')
   });
   return estado_();
 }
 
-function comentar_(req) {
+function comentar_(req, u) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var d = req.datos || {};
   var t = texto_(d.texto, 4000).trim();
   if (!t || !d.fila) return { ok: false, codigo: 'comentario_vacio' };
-  persona_(ss, req.yo, req.nombre);
-  var h = hoja_(ss, HOJAS.COM);
-  h.appendRow(fila_(HOJAS.COM, { id: 'c' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), fila: texto_(d.fila, 200), texto: t, autor: texto_(req.yo, 64), fecha: new Date().toISOString() }));
+  hoja_(ss, HOJAS.COM).appendRow(fila_(HOJAS.COM, { id: 'c' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), fila: texto_(d.fila, 200), texto: t, autor: u.id, fecha: new Date().toISOString() }));
   return estado_();
 }
 
-function borrarComentario_(req) {
+function borrarComentario_(req, u) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var h = hoja_(ss, HOJAS.COM);
   var datos = h.getDataRange().getValues();
   for (var i = datos.length - 1; i >= 1; i--) {
     if (String(datos[i][0]) === String(req.id)) {
-      if (String(datos[i][3]) !== String(req.yo)) return { ok: false, codigo: 'no_es_suyo' };
+      var propio = String(datos[i][3]) === u.id;
+      if (!(u.permisos.moderar || (propio && u.permisos.comentar))) return { ok: false, codigo: 'sin_permiso' };
       h.deleteRow(i + 1);
       break;
     }
   }
   return estado_();
-}
-
-function persona_(ss, id, nombre) {
-  id = texto_(id, 64); nombre = texto_(nombre, 80).trim();
-  if (!id || !nombre) return;
-  upsert_(ss, HOJAS.PER, id, { id: id, nombre: nombre, ultimaVez: new Date().toISOString() });
 }
 
 // ---------------------------------------------------------------- Claude (API de Anthropic)
@@ -232,6 +330,7 @@ function conBloqueo_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
+function si_(v) { return String(v).toUpperCase() === 'TRUE'; }
 function texto_(v, max) { return String(v == null ? '' : v).slice(0, max); }
 function hoy_() { return Utilities.formatDate(new Date(), 'America/Costa_Rica', 'yyyyMMdd'); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
