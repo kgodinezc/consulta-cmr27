@@ -98,6 +98,13 @@ mark{background:var(--mark);color:var(--mark-fg);padding:0 1px;border-radius:2px
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font:500 11px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunk);position:sticky;top:0}
+th .sortbtn{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:baseline;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;white-space:nowrap}
+th .sortbtn:hover,th .sortbtn.on{color:var(--fg)}
+th .sortbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+th .sortbtn .arrow{font-size:10px;letter-spacing:0;text-transform:none;color:var(--muted);opacity:.7}
+th .sortbtn.on .arrow{color:var(--accent);opacity:1;font-weight:600}
+tr.colfilt th{padding:0 6px 8px;text-transform:none;letter-spacing:0;top:auto;position:static}
+tr.colfilt input{width:100%;min-width:70px;box-sizing:border-box;padding:5px 7px;font:400 12.5px var(--body);border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--fg)}
 tbody tr{cursor:pointer}
 tbody tr:hover{background:var(--sunk)}
 tbody tr.sel{background:var(--accent-soft)}
@@ -237,7 +244,7 @@ dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break
         </div>
         <div class="meta" id="pMeta"></div>
         <div class="tablewrap"><table>
-          <thead><tr><th>Documento</th><th>Reunión</th><th>Delegación</th><th>Temario</th><th>Punto CMR</th><th>Resumen</th><th>Estado</th></tr></thead>
+          <thead id="pHead"></thead>
           <tbody id="pRows"></tbody>
         </table></div>
         <div class="pager" id="pPager"></div>
@@ -266,7 +273,7 @@ dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break
       </div>
       <div class="meta" id="gMeta"></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Documento</th><th>Reunión</th><th>Delegación</th><th>Temario</th><th>Resumen</th><th>Estado</th></tr></thead>
+        <thead id="gHead"></thead>
         <tbody id="gRows"></tbody>
       </table></div>
       <div class="pager" id="gPager"></div>
@@ -592,6 +599,57 @@ function rowFilter(r, f) {
   if (f.wgOnly && !(f.wgOnly === "plen" ? !r.wg || !r.wg.startsWith("3.") : r.wg === f.wgOnly || r.temario.includes(f.wgOnly))) return false;
   return true;
 }
+// Columnas de las tablas de documentos: orden A–Z / Z–A y filtro de texto por columna.
+// Clave por número de documento: serie (CCP.II-RADIO, CITEL/GT/CMR-27…) + número con ceros + año + revisión.
+const docNum = (r) => { const t = (r.docNo || "").replace(/\s+/g, ""); const m = t.match(/^(.*?)doc\.?(\d+)(?:\/(\d+))?(?:rev\.?(\d+))?/i); return m ? `${m[1].toUpperCase()} ${m[2].padStart(6, "0")} ${(m[3] || "").padStart(2, "0")} ${(m[4] || "").padStart(3, "0")}` : null; };
+const estadoText = (r) => { const c = catOf(r.key), n = commentsOf(r.key).length; return [c === "revisar" ? "Revisar" : c === "cuestionario" ? "Cuestionario" : "", n ? n + " comentarios" : "", r.stage].filter(Boolean).join(" "); };
+const COLS = [
+  { k: "doc", label: "Documento", text: (r) => [r.docNo, r.title, r.primary.name].join(" "), sort: (r) => docNum(r), hint: "número o título" },
+  { k: "meeting", label: "Reunión", text: (r) => r.meeting ? "R" + r.meeting + " " + r.meeting : "", sort: (r) => r.meeting, hint: "p. ej. 48" },
+  { k: "deleg", label: "Delegación", text: (r) => r.delegations.join(", "), sort: (r) => r.delegations.join(", ") },
+  { k: "temario", label: "Temario", text: (r) => r.temarioRaw || r.temario.join(", "), sort: (r) => r.temarioRaw || r.temario.join(", ") },
+  { k: "wrc", label: "Punto CMR", wrcOnly: true, text: (r) => r.wrc.join(", ") + (r.topic ? " " + r.topic : ""), sort: (r) => r.wrc.join(", ") },
+  { k: "sum", label: "Resumen", text: (r) => rowSummary(r), sort: (r) => rowSummary(r) },
+  { k: "estado", label: "Estado", text: estadoText, sort: estadoText, hint: "revisar, IAP…" },
+];
+const TBL = { p: { sort: null, dir: 1, f: {} }, g: { sort: null, dir: 1, f: {} } };
+const colsFor = (withWrc) => COLS.filter((c) => withWrc || !c.wrcOnly);
+function cmpVals(a, b) {
+  const ea = a == null || a === "", eb = b == null || b === "";
+  if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1; // vacíos siempre al final
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "number") return -1; if (typeof b === "number") return 1;
+  return String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" });
+}
+function applyCols(rows, st, withWrc) {
+  const fs = colsFor(withWrc).filter((c) => st.f[c.k]).map((c) => [c, normalize(st.f[c.k])]);
+  let out = fs.length ? rows.filter((r) => fs.every(([c, t]) => normalize(c.text(r) || "").includes(t))) : rows;
+  const col = COLS.find((c) => c.k === st.sort);
+  if (col) {
+    out = out.map((r, i) => [r, col.sort(r), i]);
+    out.sort((x, y) => { const e = x[1] == null || x[1] === "", f = y[1] == null || y[1] === ""; if (e || f) return e === f ? x[2] - y[2] : e ? 1 : -1; return st.dir * cmpVals(x[1], y[1]) || x[2] - y[2]; });
+    out = out.map((x) => x[0]);
+  }
+  return out;
+}
+function renderHead(thead, id, withWrc, rerender) {
+  const st = TBL[id];
+  const cols = colsFor(withWrc);
+  if (!thead.dataset.built) {
+    thead.dataset.built = "1";
+    const filt = el("tr", { class: "colfilt" }, cols.map((c) => el("th", {}, el("input", { type: "search", placeholder: "Filtrar " + (c.hint || c.label.toLowerCase()), "aria-label": "Filtrar columna " + c.label,
+      oninput: (e) => { st.f[c.k] = e.target.value.trim(); rerender(true); } }))));
+    thead.append(el("tr", { class: "heads" }), filt);
+  }
+  const heads = thead.querySelector("tr.heads"); heads.replaceChildren();
+  for (const c of cols) {
+    const on = st.sort === c.k;
+    const ariaSort = on ? (st.dir > 0 ? "ascending" : "descending") : "none";
+    heads.append(el("th", { "aria-sort": ariaSort }, el("button", { class: "sortbtn" + (on ? " on" : ""), title: c.k === "doc" ? "Ordenar por número de documento" : "Ordenar " + c.label,
+      onclick: () => { if (!on) { st.sort = c.k; st.dir = 1; } else if (st.dir > 0) st.dir = -1; else st.sort = null; rerender(true); } },
+      c.label, el("span", { class: "arrow", "aria-hidden": "true" }, on ? (st.dir > 0 ? "▲ A–Z" : "▼ Z–A") : "↕"))));
+  }
+}
 function renderTable({ body, meta, pager, rows, page, setPage, withWrc }) {
   const PER = 40; const pages = Math.max(1, Math.ceil(rows.length / PER)); page = Math.min(page, pages - 1);
   body.replaceChildren();
@@ -614,7 +672,8 @@ let pPage = 0;
 function renderPanel() {
   if (!S.rows.length) return;
   const f = { meeting: $("pMeeting").value, deleg: $("pDeleg").value, temario: $("pTemario").value, wrc: $("pWrc").value, cat: $("pCat").value, text: $("pText").value.trim() };
-  const rows = S.rows.filter((r) => rowFilter(r, f));
+  renderHead($("pHead"), "p", true, (reset) => { if (reset) pPage = 0; renderPanel(); });
+  const rows = applyCols(S.rows.filter((r) => rowFilter(r, f)), TBL.p, true);
   renderTable({ body: $("pRows"), meta: $("pMeta"), pager: $("pPager"), rows, page: pPage, setPage: (p) => { pPage = p; renderPanel(); }, withWrc: true });
 }
 ["pMeeting", "pDeleg", "pTemario", "pWrc", "pCat"].forEach((id) => $(id).addEventListener("change", () => { pPage = 0; renderPanel(); }));
@@ -887,7 +946,8 @@ function renderWGTabs() {
 function renderWG() {
   if (!S.rows.length) return;
   const f = { meeting: $("gMeeting").value, deleg: $("gDeleg").value, text: $("gText").value.trim(), wgOnly: wgSel };
-  const rows = S.rows.filter((r) => r.wg !== "3.1" && !(r.temario.includes("3.1") && !r.temario.includes(wgSel)) && rowFilter(r, f));
+  renderHead($("gHead"), "g", false, (reset) => { if (reset) gPage = 0; renderWG(); });
+  const rows = applyCols(S.rows.filter((r) => r.wg !== "3.1" && !(r.temario.includes("3.1") && !r.temario.includes(wgSel)) && rowFilter(r, f)), TBL.g, false);
   renderTable({ body: $("gRows"), meta: $("gMeta"), pager: $("gPager"), rows, page: gPage, setPage: (p) => { gPage = p; renderWG(); }, withWrc: false });
 }
 ["gMeeting", "gDeleg"].forEach((id) => $(id).addEventListener("change", () => { gPage = 0; renderWG(); }));
