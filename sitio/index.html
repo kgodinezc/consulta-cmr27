@@ -476,7 +476,7 @@ async function saveSummary(key, text) {
   const cur = SH.ann.get(key) || {};
   try { await SH.db.collection("anotaciones").doc(key).set({ ...cur, resumen: text.slice(0, 1200), resumenPor: SH.me || null, resumenFecha: new Date().toISOString() }); } catch (e) { sideNotice(writeErr(e)); }
 }
-const writeErr = (e) => e?.code === "not_granted" ? "El código del equipo no es válido o cambió. Ingréselo de nuevo." : e?.code === "cancelled" ? "No se guardó: falta su nombre." : e?.code === "sin_permiso" ? "Su usuario no tiene permiso para esta acción." : e?.code === "no_es_suyo" ? "Solo puede borrar sus propios comentarios." : e?.code === "network" ? "Sin conexión con el servidor del equipo." : "No se pudo guardar. Intente de nuevo.";
+const writeErr = (e) => e?.code === "not_granted" ? "El código del equipo no es válido o cambió. Ingréselo de nuevo." : e?.code === "cancelled" ? "No se guardó: falta su nombre." : e?.code === "no_es_suyo" ? "Solo puede borrar sus propios comentarios." : e?.code === "network" ? "Sin conexión con el servidor del equipo." : "No se pudo guardar. Intente de nuevo.";
 const fmtDate = (iso) => { try { return new Date(iso).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
 
 // ---------- Carga ----------
@@ -656,14 +656,13 @@ function renderRowSide() {
   body.append(el("p", { style: "margin:6px 0 4px;font-size:14px" }, sumText || "Este documento no trae resumen."));
   if (ann.resumen) body.append(el("div", { class: "note" }, "Resumen generado con Claude por " + nameOf(ann.resumenPor) + (ann.resumenFecha ? ", " + fmtDate(ann.resumenFecha) : "")));
   else if (r.summary) body.append(el("div", { class: "note" }, "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
-  const PERM = window.equipo?.permisos?.() || {};
-  if (sample && SH.db && PERM.categorizar) body.append(el("button", { class: "btn ghost small", style: "margin-top:8px", id: "sumBtn", onclick: () => summarizeRow(r) }, sumText ? "Rehacer resumen con Claude" : "Resumir con Claude"));
+  if (sample && SH.db) body.append(el("button", { class: "btn ghost small", style: "margin-top:8px", id: "sumBtn", onclick: () => summarizeRow(r) }, sumText ? "Rehacer resumen con Claude" : "Resumir con Claude"));
   body.append(el("div", { class: "label", style: "margin-top:18px" }, "Categoría"));
   const cat = ann.categoria || "";
-  const canCat = !!SH.db && !!PERM.categorizar, canW = !!SH.db && !!PERM.comentar;
+  const canW = !!SH.db && SH.canWrite !== false;
   body.append(el("div", { class: "catbar" },
-    el("button", { class: "revisar", "aria-pressed": String(cat === "revisar"), disabled: !canCat, onclick: () => setCategory(r.key, "revisar") }, "Revisar"),
-    el("button", { class: "cuestionario", "aria-pressed": String(cat === "cuestionario"), disabled: !canCat, onclick: () => setCategory(r.key, "cuestionario") }, "Cuestionario")));
+    el("button", { class: "revisar", "aria-pressed": String(cat === "revisar"), disabled: !canW, onclick: () => setCategory(r.key, "revisar") }, "Revisar"),
+    el("button", { class: "cuestionario", "aria-pressed": String(cat === "cuestionario"), disabled: !canW, onclick: () => setCategory(r.key, "cuestionario") }, "Cuestionario")));
   if (ann.categoria && ann.por) body.append(el("div", { class: "note" }, "Marcado por " + nameOf(ann.por) + (ann.actualizado ? ", " + fmtDate(ann.actualizado) : "")));
   if (!SH.db) body.append(el("div", { class: "note" }, "Los comentarios y categorías no están disponibles: falta configurar el servidor del equipo (config.js)."));
   body.append(el("div", { class: "label", style: "margin-top:18px" }, "Comentarios"));
@@ -671,10 +670,9 @@ function renderRowSide() {
   const cs = commentsOf(r.key);
   if (!cs.length) list.append(el("div", { class: "note" }, "Sin comentarios todavía."));
   for (const c of cs) list.append(el("div", { class: "cmt" },
-    ((c.autor && c.autor === SH.me && PERM.comentar) || PERM.moderar) ? el("button", { class: "del", onclick: () => deleteComment(c.id) }, "Borrar") : null,
+    (c.autor && c.autor === SH.me) ? el("button", { class: "del", onclick: () => deleteComment(c.id) }, "Borrar") : null,
     el("span", { class: "who" }, nameOf(c.autor)), el("span", { class: "when" }, fmtDate(c.fecha)), el("p", {}, String(c.texto || ""))));
   body.append(list);
-  if (SH.db && !canCat && !canW) body.append(el("div", { class: "note", style: "margin-top:8px" }, "Su usuario es de solo lectura: no puede categorizar ni comentar."));
   if (canW) {
     const ta = el("textarea", { id: "cmtBox", placeholder: "Escriba un comentario para el equipo…", style: "margin-top:10px;min-height:64px" });
     const btn = el("button", { class: "btn small", style: "margin-top:6px", onclick: async () => { btn.disabled = true; if (await addComment(r.key, ta.value)) ta.value = ""; btn.disabled = false; } }, "Publicar comentario");
@@ -975,7 +973,7 @@ const tools = [
 ];
 let sample = null, turns = [], ctl = null, activityBox = null;
 function logActivity(s) { if (activityBox) activityBox.append(el("div", {}, "› " + s)); }
-const ERR = { sin_permiso: "Su usuario no tiene permiso para preguntar a Claude.", limite_diario: "Se alcanzó el límite diario de consultas a Claude del equipo. Intente mañana o pida al administrador que lo aumente.", refused: "Claude no respondió esta consulta. Reformúlela.", network: "Sin conexión con el servidor del equipo.", not_granted: "No se dio permiso para usar Claude en esta página. La búsqueda sigue disponible.", rate_limited: "Demasiadas consultas seguidas. Espere un momento y vuelva a intentar.", prompt_too_large: "La conversación es muy larga. Inicie una nueva conversación.", sampling_disabled: "Las respuestas con Claude no están habilitadas para su cuenta.", session_expired: "Su sesión expiró. Recargue la página." };
+const ERR = { limite_diario: "Se alcanzó el límite diario de consultas a Claude del equipo. Intente mañana o pida al administrador que lo aumente.", refused: "Claude no respondió esta consulta. Reformúlela.", network: "Sin conexión con el servidor del equipo.", not_granted: "No se dio permiso para usar Claude en esta página. La búsqueda sigue disponible.", rate_limited: "Demasiadas consultas seguidas. Espere un momento y vuelva a intentar.", prompt_too_large: "La conversación es muy larga. Inicie una nueva conversación.", sampling_disabled: "Las respuestas con Claude no están habilitadas para su cuenta.", session_expired: "Su sesión expiró. Recargue la página." };
 const errText = (e) => ERR[e?.code] || "No se pudo completar. Intente de nuevo o reformule.";
 function renderAnswer(md, container, citedOrder) {
   container.replaceChildren(); const lines = md.replace(/\r/g, "").split("\n"); let list = null, para = [];
@@ -1039,7 +1037,7 @@ function renderExamples() {
 try { const v = localStorage.getItem("cmr27.view2"); if (v) show(v); const it = localStorage.getItem("cmr27.item"); if (it) currentItem = it; } catch {}
 load();
 initShared();
-if (window.claude?.use) claude.use("sample").then((s) => { sample = s; if (!s) $("askNote").textContent = window.equipo?.permisos?.().claude === false ? "Su usuario no tiene permiso para preguntar a Claude. Pídalo al administrador; la búsqueda sí funciona." : "Las preguntas a Claude no están disponibles: falta configurar el servidor del equipo (config.js). La búsqueda sí funciona."; });
+if (window.claude?.use) claude.use("sample").then((s) => { sample = s; if (!s) $("askNote").textContent = "Las preguntas a Claude no están disponibles: falta configurar el servidor del equipo (config.js). La búsqueda sí funciona."; });
 else $("askNote").textContent = "Las preguntas a Claude no están disponibles: falta configurar el servidor del equipo (config.js). La búsqueda sí funciona.";
 })();
 </script>

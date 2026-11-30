@@ -1,55 +1,54 @@
 // Conecta el portal con el servidor del equipo (Google Apps Script).
-// Cada persona entra con su código personal; el servidor responde con su perfil, sus permisos
-// (comentar, categorizar, claude, moderar, admin) y la llave para abrir los documentos cifrados.
-// Ofrece window.claude.use("db" | "user" | "sample") con la forma que usa la página:
+// Ofrece window.claude.use("db" | "user" | "sample") con la misma forma que usa la página:
 //   db: anotaciones y comentarios compartidos (Hoja de Google), con sondeo cada 30 s.
-//   user: perfil del usuario y nombres del equipo.
+//   user: identidad local (id aleatorio de este navegador + nombre que escribe la persona).
 //   sample: preguntas a Claude; el ciclo de herramientas corre en el navegador y cada
 //           llamada a la API pasa por el servidor, que guarda la clave.
 (() => {
   "use strict";
   const API = (window.CONFIG && window.CONFIG.API_URL || "").trim();
-  const K = { codigo: "cmr27.codigo" };
+  const K = { codigo: "cmr27.codigo", nombre: "cmr27.nombre", yo: "cmr27.yo" };
   const ls = {
     get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
     set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} },
   };
-  ls.set("cmr27.nombre", ""); ls.set("cmr27.yo", ""); // restos de la versión con código compartido
-  let perfil = null; // { id, nombre, permisos }
-  const P = () => perfil?.permisos || {};
+  let yo = ls.get(K.yo);
+  if (!yo) { yo = "b" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set(K.yo, yo); }
 
   class Fallo extends Error { constructor(code, message) { super(message || code); this.code = code; } }
   const MAPA = { codigo_invalido: "not_granted", rate_limited: "rate_limited", limite_diario: "limite_diario", sin_clave: "sampling_disabled" };
 
-  async function llamar(accion, extra = {}, signal, codigo = ls.get(K.codigo)) {
-    if (!API) throw new Fallo("sin_servidor", "Falta configurar el servidor del equipo (config.js).");
-    if (!codigo) throw new Fallo("not_granted");
+  async function llamar(accion, extra = {}, signal) {
+    const codigo = ls.get(K.codigo);
+    if (!API || !codigo) throw new Fallo("not_granted");
     let r;
     try {
-      r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ accion, codigo, ...extra }), signal, redirect: "follow" });
+      r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ accion, codigo, yo, nombre: ls.get(K.nombre), ...extra }), signal, redirect: "follow" });
     } catch (e) { if (e?.name === "AbortError") throw new Fallo("cancelled"); throw new Fallo("network", "Sin conexión con el servidor del equipo."); }
     let j; try { j = await r.json(); } catch { throw new Fallo("server", "Respuesta inválida del servidor del equipo."); }
-    if (!j.ok) throw new Fallo(MAPA[j.codigo] || j.codigo || "server", j.mensaje);
+    if (!j.ok) {
+      throw new Fallo(MAPA[j.codigo] || j.codigo || "server", j.mensaje);
+    }
     return j;
   }
 
-  // ---------- Entrada y datos cifrados ----------
+  // ---------- Datos cifrados (data/*.bin + data/llave.json) ----------
   const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
-  let llave = null;
-  async function entrar(codigo) {
-    const j = await llamar("entrar", {}, undefined, codigo);
-    if (!j.llave) throw new Fallo("sin_llave", "El servidor no tiene la llave de datos. Pida al administrador que la guarde (menú CMR-27 de la Hoja).");
-    perfil = j.usuario;
-    return crypto.subtle.importKey("raw", b64(j.llave), "AES-GCM", false, ["decrypt"]);
+  let meta = null;
+  async function abrirLlave(codigo) {
+    meta ??= await fetch("data/llave.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("sin llave"); return r.json(); });
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(codigo), "PBKDF2", false, ["deriveKey"]);
+    const kek = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(meta.salt), iterations: meta.iter }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const w = b64(meta.llave);
+    const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: w.slice(0, 12) }, kek, w.slice(12)); // falla si el código es incorrecto
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
   }
+  let llave = null;
   function obtenerLlave() {
     llave ??= (async () => {
       const c = ls.get(K.codigo);
-      if (c) {
-        try { const k = await entrar(c); pintar(); return k; }
-        catch (e) { if (e.code === "not_granted") ls.set(K.codigo, ""); else { await dialogo("entrada", e.message); return new Promise(() => {}); } }
-      }
-      await dialogo("entrada"); // al validar el código, la página se recarga
+      if (c) { try { return await abrirLlave(c); } catch { ls.set(K.codigo, ""); } }
+      await dialogo("entrada"); // no vuelve: recarga la página al validar el código
       return new Promise(() => {});
     })();
     return llave;
@@ -60,7 +59,8 @@
     if (!r.ok) throw new Error(u);
     const buf = new Uint8Array(await r.arrayBuffer());
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12));
-    return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    const txt = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    return JSON.parse(txt);
   }
 
   // ---------- Estado compartido con sondeo ----------
@@ -77,8 +77,11 @@
     try { publicar(await llamar("estado")); } catch (e) { if (e.code === "not_granted") return; }
     timer = setTimeout(refrescar, document.hidden ? 120000 : 30000);
   }
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && perfil) refrescar(); });
-  async function escribir(accion, extra) { publicar(await llamar(accion, extra)); }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ls.get(K.codigo)) refrescar(); });
+  async function escribir(accion, extra) {
+    if (!ls.get(K.nombre)) await pedirNombre();
+    publicar(await llamar(accion, extra));
+  }
 
   const db = {
     collection(nombre) {
@@ -101,14 +104,14 @@
   };
 
   const user = {
-    id: async () => perfil?.id || null,
-    me: async () => ({ id: perfil?.id, name: perfil?.nombre || "" }),
-    isOwner: async () => !!P().admin,
-    canEdit: async () => !!P().admin,
-    can: async (n) => n === "data.write" ? !!(P().comentar || P().categorizar) : null,
+    id: async () => yo,
+    me: async () => ({ id: yo, name: ls.get(K.nombre) }),
+    isOwner: async () => false,
+    canEdit: async () => false,
+    can: async (n) => n === "data.write" ? !!ls.get(K.codigo) : null,
     profiles: async (ids) => {
       const per = new Map((ultimo?.personas || []).map((p) => [p.id, p.nombre]));
-      if (perfil) per.set(perfil.id, perfil.nombre);
+      if (ls.get(K.nombre)) per.set(yo, ls.get(K.nombre));
       return Object.fromEntries(ids.map((id) => [id, { id, name: per.get(id) || "" }]));
     },
   };
@@ -119,7 +122,7 @@
     if (typeof input === "string") messages = [{ role: "user", content: input }];
     else {
       messages = input.map((m) => ({ role: m.role, content: m.content }));
-      // La primera instrucción larga de la página va como system.
+      // La primera instrucción larga de la página va como system (se cachea mejor y tiene más autoridad).
       if (messages.length > 1 && messages[0].role === "user" && messages[1].role === "user") system = messages.shift().content;
     }
     const tools = (opts.tools || []).map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: "object", properties: {} } }));
@@ -152,164 +155,81 @@
   sample.json = async (input, opts) => JSON.parse((await sample(input, opts)).text);
   sample.limits = async () => ({ images: false });
 
-  // ---------- Interfaz: entrada, perfil y panel de usuarios ----------
+  // ---------- Acceso del equipo (código y nombre) ----------
   const css = `#equipo{position:fixed;right:12px;bottom:12px;z-index:50;font:500 13px/1.3 var(--body,system-ui)}
-#equipo>button{font:inherit;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--fg,#16202b);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.eqDlg{font:14px/1.45 var(--body,system-ui);border:1px solid var(--line,#ccc);border-radius:10px;padding:20px;max-width:380px;width:calc(100% - 32px);background:var(--surface,#fff);color:var(--fg,#16202b)}
-.eqDlg.ancho{max-width:860px}
-.eqDlg::backdrop{background:rgba(0,0,0,.35)}
-.eqDlg h3{margin:0 0 6px;font-size:16px}
-.eqDlg label.campo{display:block;margin:10px 0 4px;font-size:13px}
-.eqDlg input[type=text],.eqDlg input:not([type]){width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line,#ccc);border-radius:6px;font:inherit;background:transparent;color:inherit}
-.eqDlg .acc{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
-.eqDlg button{padding:6px 11px;border-radius:6px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer}
-.eqDlg button.pri{background:var(--accent,#0b57d0);border-color:var(--accent,#0b57d0);color:#fff}
-.eqDlg button:disabled{opacity:.5;cursor:default}
-.eqDlg p{margin:0;font-size:13px;color:var(--muted,#666)}
-.eqDlg .err{color:#b3261e;margin-top:8px}
-.eqDlg .ok{color:var(--ok,#1d7a46)}
-.eqDlg .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.eqDlg .chips span{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--sunk,#eef);color:var(--fg,#222)}
-.eqTabla{overflow-x:auto;margin-top:12px;border:1px solid var(--line,#ccc);border-radius:8px}
-.eqTabla table{border-collapse:collapse;width:100%;font-size:13px}
-.eqTabla th,.eqTabla td{padding:7px 8px;border-bottom:1px solid var(--line,#ddd);text-align:center;white-space:nowrap}
-.eqTabla th:first-child,.eqTabla td:first-child{text-align:left}
-.eqTabla tr.inactivo td{opacity:.55}
-.eqNuevo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:13px}
-.eqNuevo input[type=text]{flex:1 1 180px;width:auto}
-.eqCodigo{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warn-soft,#fff3dc);font-size:13px}
-.eqCodigo code{font:600 14px var(--mono,monospace);user-select:all}`;
+#equipo button{font:inherit;border:1px solid var(--line,#ccc);background:var(--surface,#fff);color:var(--fg,#16202b);border-radius:999px;padding:7px 12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#equipoDlg{font:14px/1.45 var(--body,system-ui);border:1px solid var(--line,#ccc);border-radius:10px;padding:20px;max-width:380px;width:calc(100% - 32px);background:var(--surface,#fff);color:var(--fg,#16202b)}
+#equipoDlg::backdrop{background:rgba(0,0,0,.35)}
+#equipoDlg label{display:block;margin:10px 0 4px;font-size:13px}
+#equipoDlg input{width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line,#ccc);border-radius:6px;font:inherit;background:transparent;color:inherit}
+#equipoDlg .acc{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#equipoDlg .acc button{padding:7px 12px;border-radius:6px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font:inherit;cursor:pointer}
+#equipoDlg .acc button.pri{background:var(--accent,#0b57d0);border-color:var(--accent,#0b57d0);color:#fff}
+#equipoDlg p{margin:0;font-size:13px;color:var(--muted,#666)}`;
   function estilos() { if (document.getElementById("equipoCss")) return; const st = document.createElement("style"); st.id = "equipoCss"; st.textContent = css; document.head.append(st); }
-  const h = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith("on")) n[k] = v; else if (v === true) n.setAttribute(k, ""); else if (v !== false && v != null) n.setAttribute(k, v); } n.append(...kids.flat().filter((x) => x != null && x !== false)); return n; };
-  const NOMBRES = { comentar: "Comentar", categorizar: "Categorizar y resumir", claude: "Preguntar a Claude", moderar: "Moderar comentarios", admin: "Administrar usuarios" };
-  const CORTOS = { comentar: "Comentar", categorizar: "Categorizar", claude: "Claude", moderar: "Moderar", admin: "Admin" };
-  function dlg(id, ancho) {
-    estilos();
-    let d = document.getElementById(id);
-    if (!d) { d = h("dialog", { id, class: "eqDlg" + (ancho ? " ancho" : "") }); document.body.append(d); }
-    if (d.open) d.close();
-    return d;
-  }
-
-  function dialogo(modo, aviso) {
-    if (modo === "admin") return panelUsuarios();
-    const d = dlg("equipoDlg");
-    if (modo === "entrada") {
-      const inp = h("input", { id: "eqCodigo", autocomplete: "off", spellcheck: "false", placeholder: "cmr-xxxx-xxxx-xxxx" });
-      const err = h("p", { class: "err" }, aviso || "");
-      const ok = h("button", { class: "pri", id: "eqOk", type: "submit" }, "Entrar");
-      const form = h("form", { onsubmit: async (ev) => {
-        ev.preventDefault(); const c = inp.value.trim(); if (!c) return;
-        ok.disabled = true; err.textContent = "Verificando…";
-        try { await entrar(c); ls.set(K.codigo, c); location.reload(); }
-        catch (e) { err.textContent = e.code === "not_granted" ? "Código incorrecto o usuario desactivado." : e.message; ok.disabled = false; }
-      } },
-        h("h3", {}, "Consulta CMR-27 · acceso del equipo"),
-        h("p", { id: "eqIntro" }, "Este portal es para el equipo que prepara la CMR-27. Ingrese su código personal; si no lo tiene, pídalo al administrador."),
-        h("label", { class: "campo", for: "eqCodigo" }, "Código personal"), inp, err,
-        h("div", { class: "acc" }, ok));
-      d.replaceChildren(form);
-      d.oncancel = (ev) => ev.preventDefault();
-      d.showModal(); inp.focus();
-      return new Promise(() => {});
+  let dlgResolver = null;
+  // modo: "entrada" (obligatorio para ver el portal), "nombre" (solo el nombre), "completo"
+  function dialogo(modo) {
+    let d = document.getElementById("equipoDlg");
+    if (!d) {
+      estilos();
+      d = document.createElement("dialog"); d.id = "equipoDlg";
+      d.innerHTML = `<form method="dialog"><h3 style="margin:0 0 6px;font-size:16px">Consulta CMR-27 · acceso del equipo</h3>
+<p id="eqIntro"></p>
+<div id="eqBloqueCodigo"><label for="eqCodigo">Código de acceso</label><input id="eqCodigo" autocomplete="off" spellcheck="false"></div>
+<label for="eqNombre">Su nombre (visible en sus comentarios)</label><input id="eqNombre" autocomplete="name" maxlength="80">
+<p id="eqError" style="color:#b3261e;margin-top:8px"></p>
+<div class="acc"><button id="eqSalir" type="button">Salir</button><button type="button" id="eqCancel">Cancelar</button><button class="pri" id="eqOk">Entrar</button></div></form>`;
+      document.body.append(d);
+      d.addEventListener("cancel", (ev) => { if (d.dataset.modo === "entrada") ev.preventDefault(); else { dlgResolver?.(false); dlgResolver = null; } });
+      d.querySelector("#eqCancel").onclick = () => { d.close(); dlgResolver?.(false); dlgResolver = null; };
+      d.querySelector("#eqSalir").onclick = () => { ls.set(K.codigo, ""); location.reload(); };
+      d.querySelector("form").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const c = d.querySelector("#eqCodigo").value.trim(), n = d.querySelector("#eqNombre").value.trim();
+        const err = d.querySelector("#eqError"); err.textContent = "";
+        if (!n) { err.textContent = "Escriba su nombre."; return; }
+        ls.set(K.nombre, n);
+        if (d.dataset.modo !== "nombre" && c !== ls.get(K.codigo)) {
+          d.querySelector("#eqOk").disabled = true; err.textContent = "Verificando…";
+          try { await abrirLlave(c); } catch { err.textContent = "Código incorrecto."; d.querySelector("#eqOk").disabled = false; return; }
+          ls.set(K.codigo, c); location.reload(); return;
+        }
+        d.close(); pintar(); dlgResolver?.(true); dlgResolver = null;
+      };
     }
-    // perfil
-    const permisos = Object.keys(NOMBRES).filter((k) => P()[k]);
-    d.replaceChildren(h("div", {},
-      h("h3", {}, perfil?.nombre || "Equipo"),
-      h("p", {}, "Todo usuario puede buscar y leer los documentos. Sus permisos adicionales:"),
-      h("div", { class: "chips" }, permisos.length ? permisos.map((k) => h("span", {}, NOMBRES[k])) : h("span", {}, "solo lectura")),
-      h("div", { class: "acc" },
-        P().admin ? h("button", { class: "pri", onclick: () => { d.close(); panelUsuarios(); } }, "Administrar usuarios") : null,
-        h("button", { onclick: () => { ls.set(K.codigo, ""); location.reload(); } }, "Salir"),
-        h("button", { onclick: () => d.close() }, "Cerrar"))));
-    d.oncancel = null;
-    d.showModal();
+    d.dataset.modo = modo;
+    d.querySelector("#eqIntro").textContent = modo === "entrada" ? "Este portal es para el equipo que prepara la CMR-27. Ingrese el código de acceso que le compartieron." : modo === "nombre" ? "Antes de guardar, indique su nombre para que el equipo sepa quién comenta." : "Puede cambiar su nombre o el código de acceso.";
+    d.querySelector("#eqBloqueCodigo").hidden = modo === "nombre";
+    d.querySelector("#eqCodigo").value = ls.get(K.codigo);
+    d.querySelector("#eqNombre").value = ls.get(K.nombre);
+    d.querySelector("#eqError").textContent = "";
+    d.querySelector("#eqOk").disabled = false;
+    d.querySelector("#eqOk").textContent = modo === "entrada" ? "Entrar" : "Guardar";
+    d.querySelector("#eqCancel").hidden = modo === "entrada";
+    d.querySelector("#eqSalir").hidden = modo !== "completo" || !ls.get(K.codigo);
+    if (!d.open) d.showModal();
+    return new Promise((res) => { dlgResolver = res; });
   }
-
-  async function panelUsuarios() {
-    const d = dlg("equipoAdmin", true);
-    const estado = h("p", { "aria-live": "polite" }, "Cargando usuarios…");
-    const tbody = h("tbody");
-    const codigoBox = h("div");
-    const mostrarCodigo = (u) => {
-      const code = h("code", {}, u.codigo);
-      const copiar = h("button", { type: "button", onclick: async () => { try { await navigator.clipboard.writeText(u.codigo); copiar.textContent = "Copiado"; } catch { copiar.textContent = "Selecciónelo y cópielo"; } } }, "Copiar");
-      codigoBox.replaceChildren(h("div", { class: "eqCodigo" }, "Código personal de ", h("b", {}, u.nombre), ": ", code, " ", copiar,
-        h("div", { style: "margin-top:4px" }, "Cópielo y envíeselo ahora: no se vuelve a mostrar. Si se pierde, genere uno nuevo.")));
-    };
-    const fallo = (e) => { estado.className = "err"; estado.textContent = e.message && e.message !== e.code ? e.message : "No se pudo guardar (" + e.code + ")."; };
-    let lista = [];
-    const pintarTabla = () => {
-      tbody.replaceChildren(...lista.map((u) => {
-        const propio = u.id === perfil?.id;
-        const guardar = async (cambios) => {
-          estado.className = ""; estado.textContent = "Guardando…";
-          try {
-            const j = await llamar("guardarUsuario", { datos: { id: u.id, nombre: u.nombre, activo: u.activo, permisos: u.permisos, ...cambios } });
-            lista = j.usuarios; pintarTabla(); if (j.usuario.codigo) mostrarCodigo(j.usuario);
-            estado.className = "ok"; estado.textContent = "Guardado.";
-          } catch (e) { fallo(e); pintarTabla(); }
-        };
-        const casilla = (k) => h("td", {}, h("input", { type: "checkbox", "aria-label": NOMBRES[k] + " · " + u.nombre, checked: !!u.permisos[k], disabled: propio && k === "admin",
-          onchange: (ev) => guardar({ permisos: { ...u.permisos, [k]: ev.target.checked } }) }));
-        return h("tr", { class: u.activo ? "" : "inactivo" },
-          h("td", {}, h("b", {}, u.nombre), propio ? " (usted)" : ""),
-          ...Object.keys(NOMBRES).map(casilla),
-          h("td", {}, h("input", { type: "checkbox", "aria-label": "Activo · " + u.nombre, checked: u.activo, disabled: propio, onchange: (ev) => guardar({ activo: ev.target.checked }) })),
-          h("td", { style: "font-size:12px;color:var(--muted,#666)" }, u.ultimaVez ? new Date(u.ultimaVez).toLocaleDateString("es-CR", { day: "numeric", month: "short" }) : "nunca"),
-          h("td", {},
-            h("button", { type: "button", onclick: () => { if (confirm("¿Generar un código nuevo para " + u.nombre + "? El anterior dejará de funcionar.")) guardar({ nuevoCodigo: true }); } }, "Nuevo código"), " ",
-            propio ? null : h("button", { type: "button", onclick: async () => {
-              if (!confirm("¿Borrar a " + u.nombre + "? Sus comentarios se conservan.")) return;
-              estado.textContent = "Borrando…";
-              try { lista = (await llamar("borrarUsuario", { id: u.id })).usuarios; pintarTabla(); estado.className = "ok"; estado.textContent = "Usuario borrado."; } catch (e) { fallo(e); }
-            } }, "Borrar")));
-      }));
-    };
-    const nombre = h("input", { type: "text", placeholder: "Nombre de la persona", maxlength: "80", "aria-label": "Nombre del nuevo usuario" });
-    const nuevos = Object.fromEntries(Object.keys(NOMBRES).map((k) => [k, h("input", { type: "checkbox", checked: k === "comentar" || k === "categorizar" || k === "claude" })]));
-    const crear = h("button", { class: "pri", type: "submit" }, "Crear usuario");
-    d.replaceChildren(h("div", {},
-      h("h3", {}, "Usuarios y permisos"),
-      h("p", {}, "Todo usuario activo puede buscar y leer. Marque qué más puede hacer cada persona; los cambios se guardan al instante y el servidor los aplica en cada acción."),
-      h("div", { class: "eqTabla" }, h("table", {},
-        h("thead", {}, h("tr", {}, h("th", {}, "Usuario"), ...Object.keys(NOMBRES).map((k) => h("th", { title: NOMBRES[k] }, CORTOS[k])), h("th", {}, "Activo"), h("th", {}, "Última entrada"), h("th", {}, ""))),
-        tbody)),
-      h("form", { class: "eqNuevo", onsubmit: async (ev) => {
-        ev.preventDefault(); const n = nombre.value.trim(); if (!n) { nombre.focus(); return; }
-        crear.disabled = true; estado.className = ""; estado.textContent = "Creando…";
-        try {
-          const j = await llamar("guardarUsuario", { datos: { nombre: n, activo: true, permisos: Object.fromEntries(Object.entries(nuevos).map(([k, c]) => [k, c.checked])) } });
-          lista = j.usuarios; pintarTabla(); mostrarCodigo(j.usuario); nombre.value = ""; estado.className = "ok"; estado.textContent = "Usuario creado.";
-        } catch (e) { fallo(e); }
-        crear.disabled = false;
-      } }, nombre, ...Object.keys(NOMBRES).map((k) => h("label", { title: NOMBRES[k] }, nuevos[k], " " + CORTOS[k])), crear),
-      codigoBox, h("div", { style: "margin-top:10px" }, estado),
-      h("div", { class: "acc" }, h("button", { type: "button", onclick: () => d.close() }, "Cerrar"))));
-    d.oncancel = null;
-    d.showModal();
-    try { lista = (await llamar("usuarios")).usuarios; pintarTabla(); estado.textContent = ""; } catch (e) { fallo(e); }
-  }
-
+  function pedirNombre() { return dialogo("nombre").then((ok) => { if (!ok) throw new Fallo("cancelled", "Se necesita su nombre para guardar."); }); }
   function pintar() {
-    if (!perfil) return;
+    if (!ls.get(K.codigo)) return;
     let b = document.getElementById("equipo");
     if (!b) {
       estilos();
-      b = h("div", { id: "equipo" }, h("button", { type: "button", onclick: () => dialogo("perfil") }));
-      document.body.append(b);
+      b = document.createElement("div"); b.id = "equipo"; b.innerHTML = `<button type="button"></button>`;
+      document.body.append(b); b.firstChild.onclick = () => dialogo("completo");
     }
-    b.firstChild.textContent = (perfil.nombre || "Equipo") + (P().admin ? " · administrar" : "");
+    b.firstChild.textContent = "Equipo: " + (ls.get(K.nombre) || "sin nombre");
   }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pintar); else pintar();
 
-  const listo = () => obtenerLlave().then(() => true);
+  const tiene = () => !!(API && ls.get(K.codigo));
   window.claude = {
     use: async (n) => {
-      if (!API) return null;
-      await listo();
-      return n === "db" ? db : n === "user" ? user : n === "sample" ? (P().claude ? sample : null) : null;
+      if (!tiene()) return null;
+      return n === "db" ? db : n === "user" ? user : n === "sample" ? sample : null;
     },
   };
-  window.equipo = { abrir: () => dialogo("perfil"), usuarios: () => panelUsuarios(), permisos: () => ({ ...P() }), datos };
+  window.equipo = { abrir: () => dialogo("completo"), conectado: tiene, datos };
 })();
