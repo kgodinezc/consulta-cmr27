@@ -84,20 +84,38 @@ function mostrarUso() {
 
 // ---------------------------------------------------------------- Web
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.prueba) {
+    // Diagnóstico sin datos sensibles: /exec?prueba=1
+    try {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var p = PropertiesService.getScriptProperties();
+      var us = filas_(ss, HOJAS.USR);
+      hash_('prueba-diagnostico');
+      return json_({ ok: true, hoja: ss ? ss.getName() : null, usuarios: us.length,
+        administradores: us.filter(function (u) { return si_(u.admin) && si_(u.activo); }).length,
+        llaveDatos: !!p.getProperty('LLAVE_DATOS'), claveClaude: !!p.getProperty('ANTHROPIC_API_KEY') });
+    } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
+  }
   return json_({ ok: true, servicio: 'consulta-cmr27' });
 }
 
 function doPost(e) {
+  try { return json_(atender_(e)); }
+  catch (err) { return json_({ ok: false, codigo: err && err.codigo || 'error_servidor', mensaje: String(err && err.message || err) }); }
+}
+
+function atender_(e) {
   var req;
-  try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, codigo: 'solicitud_invalida' }); }
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return { ok: false, codigo: 'solicitud_invalida' }; }
   var props = PropertiesService.getScriptProperties();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var u = autenticar_(ss, req && req.codigo);
-  if (!u) return json_({ ok: false, codigo: 'codigo_invalido' });
+  if (!u) return { ok: false, codigo: 'codigo_invalido' };
   var P = u.permisos;
   var no = { ok: false, codigo: 'sin_permiso' };
-  try {
+  var json_ = function (o) { return o; };
+  {
     switch (req.accion) {
       case 'entrar':
         marcarVisita_(ss, u.id);
@@ -112,8 +130,6 @@ function doPost(e) {
       case 'borrarUsuario': return json_(P.admin ? conBloqueo_(function () { return borrarUsuario_(ss, req.id, u); }) : no);
       default: return json_({ ok: false, codigo: 'accion_desconocida' });
     }
-  } catch (err) {
-    return json_({ ok: false, codigo: err && err.codigo || 'error_servidor', mensaje: String(err && err.message || err) });
   }
 }
 
