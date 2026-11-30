@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Consulta CMR-27</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: barra superior con franja tipo cuadro de atribución de frecuencias; área de trabajo + panel lateral (ficha/lector). */
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --sunk:#eaeef2; --fg:#16202b; --muted:#566273; --line:#d8dee6;
+  --accent:#0a57a4; --accent-fg:#ffffff; --accent-soft:#e3eefa; --mark:#ffe58a; --mark-fg:#16202b;
+  --warn:#9a5b00; --warn-soft:#fff3dc; --ok:#1d7a46; --ok-soft:#e1f3e8; --rev:#a3361f; --rev-soft:#fbe7e2; --q:#6a3fa0; --q-soft:#efe7f8;
+  --s-pv:#7a8796; --s-pp:#c48a00; --s-diap:#2f7fc1; --s-iap:#1d7a46;
+  --b1:#3b82c4; --b2:#57a773; --b3:#e2b93b; --b4:#d9734e; --b5:#8f6bb5; --b6:#4bb3b3;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1319; --surface:#151c24; --sunk:#1b242e; --fg:#e4e9ef; --muted:#97a3b2; --line:#283341;
+  --accent:#6aa9f2; --accent-fg:#0b1520; --accent-soft:#1a2b40; --mark:#6b5a12; --mark-fg:#fff6d0;
+  --warn:#f0b35a; --warn-soft:#33270f; --ok:#5cc98b; --ok-soft:#12301f; --rev:#f08a72; --rev-soft:#3a1d17; --q:#c3a2ee; --q-soft:#2b2140;
+  --s-pv:#8d99a8; --s-pp:#e0aa2c; --s-diap:#6aa9f2; --s-iap:#5cc98b; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --surface:#151c24; --sunk:#1b242e; --fg:#e4e9ef; --muted:#97a3b2; --line:#283341;
+  --accent:#6aa9f2; --accent-fg:#0b1520; --accent-soft:#1a2b40; --mark:#6b5a12; --mark-fg:#fff6d0;
+  --warn:#f0b35a; --warn-soft:#33270f; --ok:#5cc98b; --ok-soft:#12301f; --rev:#f08a72; --rev-soft:#3a1d17; --q:#c3a2ee; --q-soft:#2b2140;
+  --s-pv:#8d99a8; --s-pp:#e0aa2c; --s-diap:#6aa9f2; --s-iap:#5cc98b; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.spectrum{display:flex;height:5px}.spectrum i{flex:1}
+.spectrum i:nth-child(6n+1){background:var(--b1)}.spectrum i:nth-child(6n+2){background:var(--b2)}.spectrum i:nth-child(6n+3){background:var(--b3)}
+.spectrum i:nth-child(6n+4){background:var(--b4)}.spectrum i:nth-child(6n+5){background:var(--b5)}.spectrum i:nth-child(6n){background:var(--b6)}
+header.top-h{background:var(--surface);border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-block:14px}
+.brand h1{font:600 22px/1.1 var(--display);letter-spacing:.01em;margin:0}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.status{margin-left:auto;font:12px/1.4 var(--mono);color:var(--muted);text-align:right}
+.status b{color:var(--fg);font-weight:500}
+nav.tabs{display:flex;gap:4px;overflow-x:auto}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:24px;padding-block:20px 48px;align-items:start}
+main.noreader{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1080px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{min-width:0}
+h2.sec{font:600 18px/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
+.lead{color:var(--muted);font-size:14px;margin:0 0 14px;max-width:80ch}
+.label{font:500 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.searchbar{display:flex;gap:8px;flex-wrap:wrap}
+.searchbar input[type=search],textarea{flex:1 1 280px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+textarea{width:100%;resize:vertical;min-height:72px;line-height:1.45}
+.btn{background:var(--accent);color:var(--accent-fg);border:0;border-radius:var(--r);padding:9px 15px;font-weight:600;cursor:pointer}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.small{padding:5px 10px;font-size:13px}
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:12px;align-items:end}
+.filters label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.filters select,.filters input{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;min-width:0;max-width:220px}
+.meta{color:var(--muted);font-size:13px;margin:12px 0 8px}
+.note{color:var(--muted);font-size:13px}
+.results{display:flex;flex-direction:column;border-top:1px solid var(--line);max-height:520px;overflow:auto}
+.hit{padding:12px 4px;border-bottom:1px solid var(--line);display:grid;gap:3px;cursor:pointer}
+.hit:hover{background:var(--sunk)}
+.hit .doc{font:500 13.5px/1.35 var(--mono);word-break:break-word}
+.hit .loc{color:var(--accent);font-weight:600;font-size:13px}
+.hit .snip{margin:2px 0 0;font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.chip{display:inline-flex;align-items:center;gap:4px;font:500 11.5px/1 var(--body);padding:4px 7px;border-radius:999px;background:var(--sunk);color:var(--muted);border:0;white-space:nowrap}
+.chip.ai{background:var(--accent-soft);color:var(--accent)}
+button.chip{cursor:pointer}
+.chip.cat-revisar{background:var(--rev-soft);color:var(--rev)}
+.chip.cat-cuestionario{background:var(--q-soft);color:var(--q)}
+.stage{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;border-radius:4px;color:#fff}
+.stage.PV{background:var(--s-pv)}.stage.PP{background:var(--s-pp)}.stage.DIAP{background:var(--s-diap)}.stage.IAP{background:var(--s-iap)}
+:root[data-theme="dark"] .stage, :root:not([data-theme="light"]) .stage{color:#0b1520}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .stage{color:#fff}}
+:root[data-theme="light"] .stage{color:#fff}
+.rrlink{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.prov{margin:10px 0;padding-bottom:10px;border-bottom:1px solid var(--line)}.prov:last-child{border-bottom:0}.prov h3{margin:0 0 4px;font-size:13px}
+.linkish{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-weight:600;text-align:left}
+mark{background:var(--mark);color:var(--mark-fg);padding:0 1px;border-radius:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:600 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--muted)}
+[hidden]{display:none!important}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunk);position:sticky;top:0}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--sunk)}
+tbody tr.sel{background:var(--accent-soft)}
+td.docc{min-width:240px;max-width:420px}
+td.docc .no{font:500 12px/1.3 var(--mono);color:var(--muted)}
+td.docc .ti{font-weight:500;line-height:1.35;margin-top:2px}
+td.sum{min-width:220px;max-width:360px;color:var(--muted);font-size:13px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pager{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--surface);border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;min-width:0}
+.side header{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-bottom:1px solid var(--line)}
+.side h2{font:500 14px/1.35 var(--mono);margin:0;word-break:break-word}
+.side .path{font:12px/1.4 var(--mono);color:var(--muted);word-break:break-word;margin-top:4px}
+.side .body{overflow:auto;padding:4px 16px 16px;min-width:0;flex:1}
+.side .unit h3{font:600 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.side .unit.focus h3{color:var(--accent)}
+.side pre{white-space:pre-wrap;word-wrap:break-word;font:14px/1.55 var(--body);margin:0}
+.side .nav{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.side .x{margin-left:auto;background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--muted)}
+.sidetabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)}
+.sidetabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;cursor:pointer;color:var(--muted);font-weight:500;font-size:13.5px}
+.sidetabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+dl.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:14px 0;font-size:13.5px}
+dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break-word}
+.catbar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.catbar button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13px;color:var(--fg)}
+.catbar button[aria-pressed="true"].revisar{background:var(--rev-soft);color:var(--rev);border-color:var(--rev)}
+.catbar button[aria-pressed="true"].cuestionario{background:var(--q-soft);color:var(--q);border-color:var(--q)}
+.comments{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.cmt{background:var(--sunk);border-radius:8px;padding:9px 11px;font-size:13.5px}
+.cmt .who{font-weight:600;font-size:12.5px}.cmt .when{color:var(--muted);font-size:12px;margin-left:6px}
+.cmt p{margin:4px 0 0;white-space:pre-wrap;word-wrap:break-word}
+.cmt .del{float:right;background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px}
+@media (max-width:1080px){.side{position:fixed;inset:auto 0 0 0;max-height:82vh;border-radius:12px 12px 0 0;z-index:20;box-shadow:0 -8px 30px rgb(0 0 0/.25);padding-bottom:env(safe-area-inset-bottom,0px)}}
+/* RPC */
+.rpc{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.rpc{grid-template-columns:minmax(0,1fr)}}
+.ailist{display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:12px}
+@media (max-width:760px){.ailist{flex-direction:row;flex-wrap:wrap;max-height:none;position:static}}
+.ailist button{display:flex;align-items:center;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;cursor:pointer;color:var(--fg)}
+.ailist button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.ailist button b{font:600 15px/1 var(--display);min-width:34px}
+.ailist button span.t{font-size:12.5px;color:var(--muted);line-height:1.25;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (max-width:760px){.ailist button span.t{display:none}}
+.ailist .grp{font:500 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.restext{font-size:14.5px;line-height:1.55;max-width:78ch}
+.reschips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.methods{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px}
+.method{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg);min-width:0}
+.method b{font:600 14px/1.2 var(--display)}
+.method p{margin:6px 0 0;font-size:13.5px}
+.method .more{font-size:12.5px;color:var(--muted);margin-top:6px}
+.pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:900px){.pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.pipeline{grid-template-columns:minmax(0,1fr)}}
+.col{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);min-width:0}
+.col h4{margin:0 0 8px;font:600 13px/1.2 var(--body);display:flex;gap:6px;align-items:center}
+.col.empty{opacity:.6}
+.pdoc{display:block;width:100%;text-align:left;border:0;background:var(--surface);border-radius:6px;padding:7px 8px;margin-top:6px;cursor:pointer;font-size:12.5px;color:var(--fg)}
+.pdoc .no{font:500 11.5px/1.3 var(--mono);color:var(--muted)}
+.pdoc.latest{outline:2px solid var(--accent)}
+.contrib{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:8px}
+.contrib button{display:grid;grid-template-columns:52px minmax(0,140px) minmax(0,1fr);gap:10px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;cursor:pointer;font-size:13px;color:var(--fg)}
+@media (max-width:600px){.contrib button{grid-template-columns:44px minmax(0,1fr)}.contrib button .ti{grid-column:1/-1}}
+.contrib button:hover{background:var(--sunk)}
+/* Preguntar */
+.ask-examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ask-examples button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--fg);text-align:left}
+.thread{display:flex;flex-direction:column;gap:18px;margin-top:20px}
+.q{font-weight:600;font-size:16px;text-wrap:balance}
+.a{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
+.a p{margin:0 0 10px;max-width:76ch}.a ul,.a ol{margin:0 0 10px;padding-left:22px;max-width:76ch}
+.a h4{font:600 15px/1.3 var(--display);margin:14px 0 6px}
+.a code{font:13px var(--mono);background:var(--sunk);padding:1px 4px;border-radius:3px}
+.cite{display:inline;background:var(--accent-soft);color:var(--accent);border:0;border-radius:4px;padding:1px 5px;font:500 12px/1.4 var(--mono);cursor:pointer;margin:0 1px;white-space:nowrap}
+.activity{font:12px/1.5 var(--mono);color:var(--muted);margin-bottom:8px;display:flex;flex-direction:column;gap:2px}
+.sources{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:13px}
+.sources ol{padding-left:20px;margin:6px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.bar{height:4px;background:var(--sunk);border-radius:2px;overflow:hidden;margin-top:6px;max-width:260px;margin-left:auto}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.subtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.subtabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;cursor:pointer;font-weight:600;color:var(--fg);font-size:13.5px}
+.subtabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.subtabs button span{font-weight:400;opacity:.8;margin-left:5px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .2s}}
+</style>
+</head>
+<body>
+
+<header class="top-h">
+  <div class="spectrum" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="wrap top">
+    <div class="brand">
+      <h1>Consulta CMR-27</h1>
+      <p>Reuniones del CCP.II, informes de grupos de trabajo UIT-R y orden del día de la CMR-27</p>
+    </div>
+    <div class="status" id="status">Cargando…</div>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist">
+    <button role="tab" id="tab-dash" aria-selected="true" data-view="dash">Dashboard</button>
+    <button role="tab" id="tab-rpc" aria-selected="false" data-view="rpc">RPC · CMR-27</button>
+    <button role="tab" id="tab-ccp" aria-selected="false" data-view="ccp">CCP.II · otros grupos</button>
+    <button role="tab" id="tab-ask" aria-selected="false" data-view="ask">Preguntar a Claude</button>
+  </nav></div>
+</header>
+
+<main class="wrap noreader" id="main">
+  <div class="panel">
+    <!-- DASHBOARD -->
+    <section id="view-dash" class="stack">
+      <div class="kpis" id="kpis"></div>
+      <div class="card">
+        <form class="searchbar" id="searchForm" role="search">
+          <input type="search" id="q" placeholder='Buscar en todos los documentos: palabras clave o "frase exacta"' autocomplete="off">
+          <button class="btn" type="submit">Buscar</button>
+        </form>
+        <div class="filters">
+          <label><span class="label">Sección</span><select id="fSection"><option value="">Todas</option></select></label>
+          <label><span class="label">Reunión o grupo UIT</span><select id="fSub"><option value="">Todas</option></select></label>
+          <label><span class="label">Punto CMR</span><select id="fAgenda"><option value="">Todos</option></select></label>
+          <label><span class="label">Tipo</span><select id="fType"><option value="">Todos</option><option value="pdf">PDF</option><option value="word">Word</option><option value="excel">Excel</option></select></label>
+        </div>
+        <div class="meta" id="searchMeta">Los resultados se abren en el panel lateral sin salir de la página.</div>
+        <div class="results" id="results"></div>
+      </div>
+      <div class="card">
+        <h2 class="sec">Documentos de las reuniones del CCP.II</h2>
+        <p class="lead">Una fila por documento (versiones en español e inglés juntas). Abra una fila para ver la ficha, leer el texto, comentar o marcarlo como «Revisar» o «Cuestionario». Comentarios y categorías se guardan para todos los que usan el portal.</p>
+        <div class="filters" style="margin-top:0">
+          <label><span class="label">Reunión</span><select id="pMeeting"><option value="">Todas</option></select></label>
+          <label><span class="label">Delegación</span><select id="pDeleg"><option value="">Todas</option></select></label>
+          <label><span class="label">Punto del temario</span><select id="pTemario"><option value="">Todos</option></select></label>
+          <label><span class="label">Punto CMR</span><select id="pWrc"><option value="">Todos</option></select></label>
+          <label><span class="label">Categoría</span><select id="pCat"><option value="">Todas</option><option value="revisar">Revisar</option><option value="cuestionario">Cuestionario</option><option value="none">Sin categoría</option><option value="comentados">Con comentarios</option></select></label>
+          <label><span class="label">Contiene</span><input id="pText" type="search" placeholder="título, número…"></label>
+        </div>
+        <div class="meta" id="pMeta"></div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Documento</th><th>Reunión</th><th>Delegación</th><th>Temario</th><th>Punto CMR</th><th>Resumen</th><th>Estado</th></tr></thead>
+          <tbody id="pRows"></tbody>
+        </table></div>
+        <div class="pager" id="pPager"></div>
+      </div>
+    </section>
+
+    <!-- RPC -->
+    <section id="view-rpc" hidden>
+      <h2 class="sec">Reunión Preparatoria de Conferencia · orden del día CMR-27</h2>
+      <p class="lead">Puntos de la Resolución 813 (CMR-23) con sus resoluciones, los métodos de los proyectos de texto CPM de los grupos de trabajo UIT-R y el avance del Grupo de Trabajo CMR del CCP.II (PV → PP → DIAP → IAP).</p>
+      <div class="rpc">
+        <div class="ailist" id="aiList"></div>
+        <div class="stack" id="aiDetail"></div>
+      </div>
+    </section>
+
+    <!-- CCP.II otros GT -->
+    <section id="view-ccp" hidden>
+      <h2 class="sec">CCP.II · grupos de trabajo no relacionados con la conferencia</h2>
+      <p class="lead">Documentos de los grupos de trabajo propios del CCP.II (puntos 3.2 a 3.5 del temario) y de plenaria. Abra una fila para la ficha, el texto y los comentarios.</p>
+      <div class="subtabs" id="wgTabs"></div>
+      <div class="filters" style="margin-top:0">
+        <label><span class="label">Reunión</span><select id="gMeeting"><option value="">Todas</option></select></label>
+        <label><span class="label">Delegación</span><select id="gDeleg"><option value="">Todas</option></select></label>
+        <label><span class="label">Contiene</span><input id="gText" type="search" placeholder="título, número…"></label>
+      </div>
+      <div class="meta" id="gMeta"></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Documento</th><th>Reunión</th><th>Delegación</th><th>Temario</th><th>Resumen</th><th>Estado</th></tr></thead>
+        <tbody id="gRows"></tbody>
+      </table></div>
+      <div class="pager" id="gPager"></div>
+    </section>
+
+    <!-- Preguntar -->
+    <section id="view-ask" hidden>
+      <label class="label" for="question">Pregunta sobre los documentos</label>
+      <div style="margin-top:8px"><textarea id="question" placeholder="Ej.: ¿Qué métodos propone el proyecto de texto CPM para el punto 1.7 y qué posición lleva CITEL?"></textarea></div>
+      <div class="row">
+        <button class="btn" id="askBtn">Preguntar</button>
+        <button class="btn ghost" id="stopBtn" hidden>Detener</button>
+        <button class="btn ghost" id="newBtn" hidden>Nueva conversación</button>
+        <span class="note" id="askNote"></span>
+      </div>
+      <div class="ask-examples" id="examples"></div>
+      <div class="thread" id="thread"></div>
+    </section>
+  </div>
+
+  <aside class="side" id="side" hidden aria-label="Panel de documento">
+    <header>
+      <div style="min-width:0">
+        <h2 id="sTitle"></h2>
+        <div class="path" id="sPath"></div>
+      </div>
+      <button class="x" id="sClose" aria-label="Cerrar panel">×</button>
+    </header>
+    <div class="sidetabs" id="sTabs" hidden>
+      <button id="stFicha" aria-selected="true">Ficha y comentarios</button>
+      <button id="stTexto" aria-selected="false">Texto</button>
+    </div>
+    <div class="body" id="sBody"></div>
+    <div class="nav" id="sNav" hidden>
+      <button class="btn ghost small" id="rPrev">← Anterior</button>
+      <button class="btn ghost small" id="rNext">Siguiente →</button>
+      <button class="btn ghost small" id="rCopy" style="margin-left:auto">Copiar ruta</button>
+    </div>
+  </aside>
+</main>
+
+<script src="config.js"></script>
+<script src="equipo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/umd/index.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k.nodeType ? k : String(k));
+  return n;
+};
+const fmtN = (n) => n.toLocaleString("es-CR");
+
+// ---------- Texto y búsqueda ----------
+const normalize = (s) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+const TOKEN_RE = /[\p{L}\p{N}]+(?:[.\-\/][\p{L}\p{N}]+)*/gu;
+function tokenize(text) {
+  const out = [];
+  for (const m of text.matchAll(TOKEN_RE)) {
+    out.push(m[0]);
+    if (/[.\-\/]/.test(m[0])) for (const p of m[0].split(/[.\-\/]/)) if (p) out.push(p);
+  }
+  return out;
+}
+const STOP = new Set(("de la el los las y o en un una unos unas del al por para con sin que se su sus es son lo como mas " +
+  "the of and or in on to a an for with by is are be as at from that this it its le les des du et ou en un une pour par avec sur est").split(" "));
+function processTerm(t) { const n = normalize(t); return n.length < 2 && !/\d/.test(n) ? null : STOP.has(n) ? null : n; }
+
+const S = { docs: new Map(), chunks: new Map(), mini: null, manifest: null, ready: false, rr: null, methods: [], rows: [], rowByKey: new Map() };
+const SECTIONS = ["Reuniones del CCP.II", "Grupos de Trabajo UIT"];
+const TEMARIO = { "1": "Temario y calendario", "2": "Grupo de redacción", "3.1": "GT-CMR (preparación CMR)", "3.2": "GT Servicios Terrestres", "3.3": "GT Gestión del Espectro", "3.4": "GT Sistemas Satelitales y Servicios Científicos", "3.5": "GT Radiodifusión", "4": "Plenaria", "5": "Plenaria", "6": "Otros asuntos", "7": "Plenaria" };
+const STAGES = [["PV", "Puntos de vista preliminares"], ["PP", "Propuestas preliminares"], ["DIAP", "Proyectos de propuesta interamericana"], ["IAP", "Propuestas interamericanas"]];
+const cmpItem = (a, b) => { const [a1, a2 = 0] = a.split(".").map(Number), [b1, b2 = 0] = b.split(".").map(Number); return a1 - b1 || a2 - b2; };
+
+function docOk(d, f) {
+  if (!d) return false;
+  if (f.section && d.section !== f.section) return false;
+  if (f.sub && d.sub !== f.sub) return false;
+  if (f.agenda && !(d.agenda.includes(f.agenda) || d.c?.wrcItems?.includes(f.agenda))) return false;
+  if (f.type) { const map = { pdf: [".pdf"], word: [".docx", ".docm"], excel: [".xlsx", ".xlsm"] }; if (!(map[f.type] || []).includes(d.ext)) return false; }
+  if (f.group && !d.groups.includes(f.group)) return false;
+  return true;
+}
+function search(query, f = {}, limit = 20, perDoc = 3) {
+  const filter = (r) => docOk(S.docs.get(S.chunks.get(r.id)?.n), f);
+  const phrases = [...query.matchAll(/"([^"]+)"/g)].map((m) => normalize(m[1]).replace(/\s+/g, " ").trim()).filter(Boolean);
+  const terms = tokenize(query).map(processTerm).filter(Boolean);
+  if (!terms.length || !S.mini) return { hits: [], total: 0, terms, combine: "AND" };
+  const prefix = (t) => t.length >= 5 && !/\d/.test(t);
+  const run = (combineWith) => S.mini.search(query, { combineWith, prefix, boost: { name: 2 }, filter });
+  let combine = "AND", res = run("AND");
+  if (!res.length) { combine = "OR"; res = run("OR"); }
+  if (phrases.length) res = res.filter((r) => { const t = normalize(S.chunks.get(r.id).text).replace(/\s+/g, " "); return phrases.every((p) => t.includes(p)); });
+  const per = new Map(); const hits = [];
+  for (const r of res) {
+    const c = S.chunks.get(r.id); const k = per.get(c.n) || 0;
+    if (k >= perDoc) continue; per.set(c.n, k + 1);
+    hits.push({ id: r.id, c, d: S.docs.get(c.n), terms: phrases.length ? phrases : terms });
+    if (hits.length >= limit) break;
+  }
+  return { hits, total: res.length, terms, combine };
+}
+function snippetText(text, terms, width = 300) {
+  const norm = normalize(text); let pos = -1;
+  for (const t of terms) { const i = norm.indexOf(t); if (i >= 0 && (pos < 0 || i < pos)) pos = i; }
+  if (pos < 0) pos = 0;
+  const start = Math.max(0, Math.floor(pos - width / 3));
+  const s = text.slice(start, start + width).replace(/\s+/g, " ").trim();
+  return (start > 0 ? "… " : "") + s + (start + width < text.length ? " …" : "");
+}
+function highlight(text, terms) {
+  const frag = document.createDocumentFragment(); const norm = normalize(text);
+  if (norm.length !== text.length || !terms.length) { frag.append(text); return frag; }
+  const ranges = [];
+  for (const t of terms) { if (t.length < 2) continue; let i = 0; while ((i = norm.indexOf(t, i)) >= 0) { ranges.push([i, i + t.length]); i += t.length; } }
+  ranges.sort((a, b) => a[0] - b[0]); let last = 0;
+  for (const [a, b] of ranges) { if (a < last) continue; frag.append(text.slice(last, a), el("mark", {}, text.slice(a, b))); last = b; }
+  frag.append(text.slice(last)); return frag;
+}
+
+// ---------- Filas CCP.II (una por documento, idiomas juntos) ----------
+function buildRows() {
+  const groups = new Map();
+  for (const d of S.docs.values()) {
+    if (d.section !== "Reuniones del CCP.II") continue;
+    const c = d.c || {};
+    const key = ("m" + (c.meeting || 0) + "~" + (c.group || d.name)).replace(/[^A-Za-z0-9_.~:@+-]/g, "_").slice(0, 180);
+    if (!groups.has(key)) groups.set(key, { key, docs: [] });
+    groups.get(key).docs.push(d);
+  }
+  const rows = [];
+  for (const g of groups.values()) {
+    g.docs.sort((a, b) => (a.c?.lang === "ES" ? -1 : 0) - (b.c?.lang === "ES" ? -1 : 0) || (b.ext === ".docx") - (a.ext === ".docx"));
+    const p = g.docs[0], pc = p.c || {};
+    const pick = (k) => g.docs.map((d) => d.c?.[k]).find((v) => v && (!Array.isArray(v) || v.length));
+    rows.push({
+      key: g.key, docs: g.docs, primary: p,
+      docNo: pick("docNo") || "", title: pick("ctitle") || p.title || p.name,
+      meeting: pc.meeting || pick("meeting") || null, delegations: pick("delegations") || [],
+      temario: pick("temario") || [], temarioRaw: ((t) => t + ")".repeat(Math.max(0, (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length)))(pick("temarioRaw") || ""), sgt: pick("sgt") || "",
+      wrc: pick("wrcItems") || [], stage: pick("stage") || "", topic: pick("topic") || "",
+      summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", wg: pick("wg") || "",
+      informative: !!pick("informative"),
+      folder: p.rel.split("/").slice(2, -1).join(" / "),
+    });
+  }
+  rows.sort((a, b) => (b.meeting || 0) - (a.meeting || 0) || (b.docNo || "").localeCompare(a.docNo || "", "es", { numeric: true }));
+  S.rows = rows; S.rowByKey = new Map(rows.map((r) => [r.key, r]));
+}
+
+// ---------- Datos compartidos (db): categorías, resúmenes y comentarios ----------
+const SH = { db: null, user: null, me: null, ann: new Map(), comments: new Map(), names: new Map(), canWrite: null, ready: false };
+async function initShared() {
+  try {
+    if (!window.claude?.use) return;
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    SH.db = db; SH.user = user;
+    if (user) { try { SH.me = await user.id(); } catch {} try { SH.canWrite = await user.can("data.write"); } catch {} }
+    if (!db) { refreshShared(); return; }
+    db.collection("anotaciones").onSnapshot((snap) => {
+      SH.ann = new Map(snap.docs.map((d) => [d.id, d.data()])); SH.ready = true; refreshShared();
+    }, () => { SH.ready = true; refreshShared(); });
+    db.collection("comentarios").onSnapshot((snap) => {
+      const m = new Map();
+      for (const d of snap.docs) { const v = d.data(); if (!v || !v.fila) continue; if (!m.has(v.fila)) m.set(v.fila, []); m.get(v.fila).push({ id: d.id, ...v }); }
+      for (const list of m.values()) list.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      SH.comments = m; resolveNames(); refreshShared();
+    }, () => {});
+  } catch { refreshShared(); }
+}
+async function resolveNames() {
+  if (!SH.user) return;
+  const ids = new Set(); for (const l of SH.comments.values()) for (const c of l) if (c.autor) ids.add(c.autor);
+  for (const a of SH.ann.values()) { if (a.por) ids.add(a.por); if (a.resumenPor) ids.add(a.resumenPor); }
+  if (!ids.size) return;
+  try { const ps = await SH.user.profiles([...ids]); for (const [id, p] of Object.entries(ps || {})) SH.names.set(id, p?.name || ""); refreshShared(); } catch {}
+}
+const nameOf = (id) => (id && id === SH.me ? "Usted" : SH.names.get(id)) || "Alguien";
+let refreshTimer = null;
+function refreshShared() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => { renderKpis(); renderPanel(); renderWG(); if (sideState?.mode === "row") renderRowSide(); }, 60);
+}
+const catOf = (key) => SH.ann.get(key)?.categoria || "";
+const commentsOf = (key) => SH.comments.get(key) || [];
+async function setCategory(key, cat) {
+  if (!SH.db) return;
+  const cur = SH.ann.get(key) || {};
+  const next = { ...cur, categoria: cur.categoria === cat ? null : cat, por: SH.me || null, actualizado: new Date().toISOString() };
+  try { await SH.db.collection("anotaciones").doc(key).set(next); } catch (e) { sideNotice(writeErr(e)); }
+}
+async function addComment(key, text) {
+  if (!SH.db || !text.trim()) return false;
+  try { await SH.db.collection("comentarios").add({ fila: key, texto: text.trim().slice(0, 4000), autor: SH.me || null, fecha: new Date().toISOString() }); return true; }
+  catch (e) { sideNotice(writeErr(e)); return false; }
+}
+async function deleteComment(id) { try { await SH.db.collection("comentarios").doc(id).delete(); } catch (e) { sideNotice(writeErr(e)); } }
+async function saveSummary(key, text) {
+  if (!SH.db) return;
+  const cur = SH.ann.get(key) || {};
+  try { await SH.db.collection("anotaciones").doc(key).set({ ...cur, resumen: text.slice(0, 1200), resumenPor: SH.me || null, resumenFecha: new Date().toISOString() }); } catch (e) { sideNotice(writeErr(e)); }
+}
+const writeErr = (e) => e?.code === "not_granted" ? "El código del equipo no es válido o cambió. Ingréselo de nuevo." : e?.code === "cancelled" ? "No se guardó: falta su nombre." : e?.code === "no_es_suyo" ? "Solo puede borrar sus propios comentarios." : e?.code === "network" ? "Sin conexión con el servidor del equipo." : "No se pudo guardar. Intente de nuevo.";
+const fmtDate = (iso) => { try { return new Date(iso).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
+
+// ---------- Carga ----------
+const getJSON = (u) => window.equipo.datos(u); // datos cifrados; pide el código del equipo
+async function load() {
+  const status = $("status");
+  try {
+    const [manifest, docs, rr, methods, rr1] = await Promise.all([getJSON("data/manifest.json"), getJSON("data/docs.json"), getJSON("data/rr.json").catch(() => null), getJSON("data/methods.json").catch(() => []), getJSON("data/rr1.json").catch(() => null)]);
+    S.manifest = manifest; S.rr = rr; S.methods = methods; S.rr1 = rr1;
+    for (const d of docs) S.docs.set(d.n, d);
+    buildRows(); fillFilters(); renderKpis(); renderPanel(); renderRpcList(); selectItem(currentItem); renderWGTabs(); renderWG(); renderExamples();
+    const built = new Date(manifest.builtAt);
+    const head = () => [el("b", {}, fmtN(manifest.docCount) + " documentos"), " · actualizado " + built.toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" })];
+    status.replaceChildren(...head(), el("div", { class: "bar" }, el("i", { id: "bar" })), el("div", { id: "loadNote" }, "Preparando la búsqueda de texto…"));
+    S.mini = new MiniSearch({ fields: ["text", "name"], idField: "id", tokenize, processTerm, searchOptions: { tokenize, processTerm } });
+    let done = 0;
+    for (const f of manifest.shards) {
+      const rows = await getJSON(f);
+      const items = rows.map(([n, unit, loc, text]) => { const id = n + ":" + unit; S.chunks.set(id, { n, unit, loc, text }); const d = S.docs.get(n); return { id, text, name: d ? d.name + " " + d.title : "" }; });
+      await S.mini.addAllAsync(items, { chunkSize: 500 });
+      done++; $("bar").style.width = Math.round((done / manifest.shards.length) * 100) + "%";
+    }
+    S.ready = true;
+    status.replaceChildren(...head());
+    if (sideState?.mode === "row" && sideState.tab === "texto") renderRowSide();
+  } catch (e) {
+    status.textContent = "No se pudo cargar el índice. Recargue la página.";
+  }
+}
+
+function fillFilters() {
+  const secCount = new Map(); for (const d of S.docs.values()) secCount.set(d.section, (secCount.get(d.section) || 0) + 1);
+  for (const x of SECTIONS) $("fSection").append(el("option", { value: x }, `${x} (${fmtN(secCount.get(x) || 0)})`));
+  fillSubs();
+  const ag = new Set(); for (const d of S.docs.values()) { d.agenda.forEach((a) => ag.add(a)); d.c?.wrcItems?.forEach((a) => ag.add(a)); }
+  for (const a of [...ag].sort(cmpItem)) { $("fAgenda").append(el("option", { value: a }, "Punto " + a)); }
+  const meetings = [...new Set(S.rows.map((r) => r.meeting).filter(Boolean))].sort((a, b) => b - a);
+  for (const m of meetings) { $("pMeeting").append(el("option", { value: m }, "Reunión " + m)); $("gMeeting").append(el("option", { value: m }, "Reunión " + m)); }
+  const dl = new Map(); for (const r of S.rows) for (const x of r.delegations) dl.set(x, (dl.get(x) || 0) + 1);
+  for (const [x, n] of [...dl].sort((a, b) => a[0].localeCompare(b[0], "es"))) { $("pDeleg").append(el("option", { value: x }, `${x} (${n})`)); $("gDeleg").append(el("option", { value: x }, x)); }
+  const tm = new Set(); for (const r of S.rows) r.temario.forEach((t) => tm.add(t));
+  for (const t of [...tm].sort(cmpItem)) $("pTemario").append(el("option", { value: t }, `${t} · ${TEMARIO[t] || ""}`));
+  const wr = new Set(); for (const r of S.rows) r.wrc.forEach((t) => wr.add(t));
+  for (const t of [...wr].sort(cmpItem)) $("pWrc").append(el("option", { value: t }, "Punto " + t));
+}
+function subsOf(section) {
+  const m = new Map(); for (const d of S.docs.values()) if (d.sub && (!section || d.section === section)) m.set(d.sub, (m.get(d.sub) || 0) + 1);
+  return [...m].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
+}
+function fillSubs() {
+  const sel = $("fSub"), cur = sel.value; sel.replaceChildren(el("option", { value: "" }, "Todas"));
+  for (const [x, n] of subsOf($("fSection").value)) sel.append(el("option", { value: x }, `${x} (${n})`));
+  if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+}
+
+// ---------- Vistas ----------
+function show(view) {
+  for (const b of document.querySelectorAll("nav.tabs button")) b.setAttribute("aria-selected", String(b.dataset.view === view));
+  for (const v of ["dash", "rpc", "ccp", "ask"]) $("view-" + v).hidden = v !== view;
+  try { localStorage.setItem("cmr27.view2", view); } catch {}
+}
+document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+
+function renderKpis() {
+  const box = $("kpis"); if (!box) return;
+  const uit = [...S.docs.values()].filter((d) => d.section === "Grupos de Trabajo UIT").length;
+  let rev = 0, q = 0; for (const a of SH.ann.values()) { if (a.categoria === "revisar") rev++; if (a.categoria === "cuestionario") q++; }
+  let nc = 0; for (const l of SH.comments.values()) nc += l.length;
+  const k = (n, t) => el("div", { class: "kpi" }, el("b", {}, fmtN(n)), el("span", {}, t));
+  box.replaceChildren(k(S.rows.length, "documentos CCP.II (reuniones " + [...new Set(S.rows.map((r) => r.meeting).filter(Boolean))].sort().join(", ") + ")"), k(uit, "anexos de informes UIT-R"), k(rev, "marcados «Revisar»"), k(q, "marcados «Cuestionario»"), k(nc, "comentarios"));
+}
+
+// Búsqueda
+function currentFilters() { return { section: $("fSection").value, sub: $("fSub").value, agenda: $("fAgenda").value, type: $("fType").value }; }
+function runSearch() {
+  const q = $("q").value.trim(); const box = $("results"); box.replaceChildren();
+  if (!q) { $("searchMeta").textContent = "Los resultados se abren en el panel lateral sin salir de la página."; return; }
+  if (!S.ready) { $("searchMeta").textContent = "La búsqueda de texto todavía se está preparando; intente en unos segundos."; return; }
+  const r = search(q, currentFilters(), 60, 3);
+  $("searchMeta").textContent = r.total ? `${fmtN(r.total)} fragmentos coinciden${r.combine === "OR" ? " (con cualquiera de las palabras)" : ""}. Se muestran ${r.hits.length}, hasta 3 por documento.` : `Sin resultados para «${q}». Pruebe el término en inglés, un sinónimo o quite filtros.`;
+  for (const h of r.hits) {
+    const label = h.d.c?.ctitle || (h.d.section === "Grupos de Trabajo UIT" ? h.d.title : "");
+    box.append(el("article", { class: "hit", tabindex: "0", onclick: () => openText(h.c.n, h.c.unit, h.terms), onkeydown: (e) => { if (e.key === "Enter") openText(h.c.n, h.c.unit, h.terms); } },
+      el("div", { class: "doc" }, h.d.c?.docNo ? h.d.c.docNo + " · " : "", h.d.name),
+      label ? el("div", { class: "note" }, label.slice(0, 160)) : null,
+      el("div", { class: "loc" }, h.c.loc),
+      el("p", { class: "snip" }, highlight(snippetText(h.c.text, h.terms), h.terms)),
+      el("div", { class: "tags" }, h.d.sub ? el("span", { class: "chip" }, h.d.sub) : null, (h.d.c?.wrcItems || h.d.agenda).slice(0, 4).map((a) => el("span", { class: "chip ai" }, "Punto " + a)))));
+  }
+}
+$("searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch(); });
+$("fSection").addEventListener("change", () => { fillSubs(); runSearch(); });
+["fSub", "fAgenda", "fType"].forEach((id) => $(id).addEventListener("change", runSearch));
+
+// Tabla genérica de filas CCP.II
+function rowStateCell(r) {
+  const cat = catOf(r.key), n = commentsOf(r.key).length;
+  return el("td", {}, el("div", { class: "tags" },
+    cat ? el("span", { class: "chip cat-" + cat }, cat === "revisar" ? "Revisar" : "Cuestionario") : null,
+    n ? el("span", { class: "chip" }, n + (n === 1 ? " comentario" : " comentarios")) : null,
+    r.stage ? el("span", { class: "stage " + r.stage }, r.stage) : null));
+}
+const rowSummary = (r) => SH.ann.get(r.key)?.resumen || r.summary || "";
+function rowFilter(r, f) {
+  if (f.meeting && String(r.meeting) !== f.meeting) return false;
+  if (f.deleg && !r.delegations.includes(f.deleg)) return false;
+  if (f.temario && !r.temario.includes(f.temario) && r.wg !== f.temario) return false;
+  if (f.wrc && !r.wrc.includes(f.wrc)) return false;
+  if (f.cat === "none" && catOf(r.key)) return false;
+  if (f.cat === "comentados" && !commentsOf(r.key).length) return false;
+  if (f.cat && f.cat !== "none" && f.cat !== "comentados" && catOf(r.key) !== f.cat) return false;
+  if (f.text) { const t = normalize(f.text); if (!normalize(r.docNo + " " + r.title + " " + r.docs.map((d) => d.name).join(" ") + " " + rowSummary(r)).includes(t)) return false; }
+  if (f.wgOnly && !(f.wgOnly === "plen" ? !r.wg || !r.wg.startsWith("3.") : r.wg === f.wgOnly || r.temario.includes(f.wgOnly))) return false;
+  return true;
+}
+function renderTable({ body, meta, pager, rows, page, setPage, withWrc }) {
+  const PER = 40; const pages = Math.max(1, Math.ceil(rows.length / PER)); page = Math.min(page, pages - 1);
+  body.replaceChildren();
+  for (const r of rows.slice(page * PER, page * PER + PER)) {
+    const tr = el("tr", { class: sideState?.mode === "row" && sideState.key === r.key ? "sel" : "", tabindex: "0", onclick: () => openRow(r.key), onkeydown: (e) => { if (e.key === "Enter") openRow(r.key); } },
+      el("td", { class: "docc" }, el("div", { class: "no" }, r.docNo || r.primary.name), el("div", { class: "ti" }, r.title.slice(0, 200)), r.informative ? el("span", { class: "note" }, "Documento informativo") : null),
+      el("td", { class: "num" }, r.meeting ? "R" + r.meeting : "—"),
+      el("td", {}, r.delegations.join(", ") || "—"),
+      el("td", { class: "num" }, (r.temarioRaw || r.temario.join(", ") || "—").slice(0, 40)),
+      withWrc ? el("td", {}, r.wrc.length ? r.wrc.join(", ") + (r.topic ? " (" + r.topic + ")" : "") : "—") : null,
+      el("td", { class: "sum" }, (rowSummary(r) || "—").slice(0, 220) + (rowSummary(r).length > 220 ? "…" : "")),
+      rowStateCell(r));
+    body.append(tr);
+  }
+  meta.textContent = rows.length ? `${fmtN(rows.length)} documentos` + (pages > 1 ? ` · página ${page + 1} de ${pages}` : "") : "Ningún documento cumple los filtros.";
+  pager.replaceChildren();
+  if (pages > 1) pager.append(el("button", { class: "btn ghost small", disabled: page === 0, onclick: () => setPage(page - 1) }, "← Anteriores"), el("button", { class: "btn ghost small", disabled: page >= pages - 1, onclick: () => setPage(page + 1) }, "Siguientes →"));
+}
+let pPage = 0;
+function renderPanel() {
+  if (!S.rows.length) return;
+  const f = { meeting: $("pMeeting").value, deleg: $("pDeleg").value, temario: $("pTemario").value, wrc: $("pWrc").value, cat: $("pCat").value, text: $("pText").value.trim() };
+  const rows = S.rows.filter((r) => rowFilter(r, f));
+  renderTable({ body: $("pRows"), meta: $("pMeta"), pager: $("pPager"), rows, page: pPage, setPage: (p) => { pPage = p; renderPanel(); }, withWrc: true });
+}
+["pMeeting", "pDeleg", "pTemario", "pWrc", "pCat"].forEach((id) => $(id).addEventListener("change", () => { pPage = 0; renderPanel(); }));
+$("pText").addEventListener("input", () => { pPage = 0; renderPanel(); });
+
+// ---------- Panel lateral: ficha de fila o lector de texto ----------
+let sideState = null;
+function openSide() { $("side").hidden = false; $("main").classList.remove("noreader"); }
+$("sClose").onclick = () => { $("side").hidden = true; $("main").classList.add("noreader"); sideState = null; renderPanel(); renderWG(); };
+function sideNotice(msg) { const b = $("sBody"); const n = el("p", { class: "note", style: "color:var(--warn)" }, msg); b.prepend(n); setTimeout(() => n.remove(), 6000); }
+function openRow(key, tab = "ficha") { sideState = { mode: "row", key, tab, docN: null, unit: 1 }; openSide(); renderRowSide(); renderPanel(); renderWG(); }
+$("stFicha").onclick = () => { if (sideState) { sideState.tab = "ficha"; renderRowSide(); } };
+$("stTexto").onclick = () => { if (sideState) { sideState.tab = "texto"; renderRowSide(); } };
+function renderRowSide() {
+  const r = S.rowByKey.get(sideState.key); if (!r) return;
+  $("sTabs").hidden = false;
+  $("stFicha").setAttribute("aria-selected", String(sideState.tab === "ficha")); $("stTexto").setAttribute("aria-selected", String(sideState.tab === "texto"));
+  $("sTitle").textContent = r.docNo || r.primary.name; $("sPath").textContent = r.title;
+  const body = $("sBody"); const keepScroll = body.scrollTop; body.replaceChildren();
+  if (sideState.tab === "texto") {
+    const d = (sideState.docN && S.docs.get(sideState.docN)) || r.primary; sideState.docN = d.n;
+    body.append(el("div", { class: "tags", style: "margin-top:10px" }, r.docs.map((x) => el("button", { class: "chip" + (x.n === d.n ? " ai" : ""), onclick: () => { sideState.docN = x.n; sideState.unit = 1; renderRowSide(); } }, (x.c?.lang || x.ext.slice(1).toUpperCase()) + " · " + x.name.slice(0, 40)))));
+    renderUnits(body, d, sideState.unit, []);
+    $("sNav").hidden = false; setNav(d, sideState.unit, (u) => { sideState.unit = u; renderRowSide(); });
+    return;
+  }
+  $("sNav").hidden = true;
+  const ann = SH.ann.get(r.key) || {};
+  body.append(el("dl", { class: "facts" },
+    el("dt", {}, "Reunión"), el("dd", {}, r.primary.sub || (r.meeting ? "Reunión " + r.meeting : "—")),
+    el("dt", {}, "Presentado por"), el("dd", {}, r.delegations.join(", ") || "—", r.informative ? " · informativo" : ""),
+    el("dt", {}, "Punto del temario"), el("dd", {}, r.temarioRaw || r.temario.join(", ") || "—", r.wg && TEMARIO[r.wg] ? " · " + TEMARIO[r.wg] : ""),
+    el("dt", {}, "Punto CMR"), el("dd", {}, r.wrc.length ? r.wrc.map((w) => el("button", { class: "chip ai", style: "margin-right:4px", onclick: () => { show("rpc"); selectItem(w); } }, "Punto " + w + " →")) : "—", r.stage ? el("span", { class: "stage " + r.stage, style: "margin-left:6px" }, r.stage) : null),
+    el("dt", {}, "Carpeta"), el("dd", {}, r.folder || "—"),
+    el("dt", {}, "Versiones"), el("dd", {}, r.docs.map((x) => el("button", { class: "chip", style: "margin:0 4px 4px 0", onclick: () => { sideState.tab = "texto"; sideState.docN = x.n; sideState.unit = 1; renderRowSide(); } }, (x.c?.lang || "") + " " + x.ext.slice(1)))),
+  ));
+  body.append(el("div", { class: "label" }, "Resumen"));
+  const sumText = ann.resumen || r.summary;
+  body.append(el("p", { style: "margin:6px 0 4px;font-size:14px" }, sumText || "Este documento no trae resumen."));
+  if (ann.resumen) body.append(el("div", { class: "note" }, "Resumen generado con Claude por " + nameOf(ann.resumenPor) + (ann.resumenFecha ? ", " + fmtDate(ann.resumenFecha) : "")));
+  else if (r.summary) body.append(el("div", { class: "note" }, "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
+  if (sample && SH.db) body.append(el("button", { class: "btn ghost small", style: "margin-top:8px", id: "sumBtn", onclick: () => summarizeRow(r) }, sumText ? "Rehacer resumen con Claude" : "Resumir con Claude"));
+  body.append(el("div", { class: "label", style: "margin-top:18px" }, "Categoría"));
+  const cat = ann.categoria || "";
+  const canW = !!SH.db && SH.canWrite !== false;
+  body.append(el("div", { class: "catbar" },
+    el("button", { class: "revisar", "aria-pressed": String(cat === "revisar"), disabled: !canW, onclick: () => setCategory(r.key, "revisar") }, "Revisar"),
+    el("button", { class: "cuestionario", "aria-pressed": String(cat === "cuestionario"), disabled: !canW, onclick: () => setCategory(r.key, "cuestionario") }, "Cuestionario")));
+  if (ann.categoria && ann.por) body.append(el("div", { class: "note" }, "Marcado por " + nameOf(ann.por) + (ann.actualizado ? ", " + fmtDate(ann.actualizado) : "")));
+  if (!SH.db) body.append(el("div", { class: "note" }, "Los comentarios y categorías no están disponibles: falta configurar el servidor del equipo (config.js)."));
+  body.append(el("div", { class: "label", style: "margin-top:18px" }, "Comentarios"));
+  const list = el("div", { class: "comments" });
+  const cs = commentsOf(r.key);
+  if (!cs.length) list.append(el("div", { class: "note" }, "Sin comentarios todavía."));
+  for (const c of cs) list.append(el("div", { class: "cmt" },
+    (c.autor && c.autor === SH.me) ? el("button", { class: "del", onclick: () => deleteComment(c.id) }, "Borrar") : null,
+    el("span", { class: "who" }, nameOf(c.autor)), el("span", { class: "when" }, fmtDate(c.fecha)), el("p", {}, String(c.texto || ""))));
+  body.append(list);
+  if (canW) {
+    const ta = el("textarea", { id: "cmtBox", placeholder: "Escriba un comentario para el equipo…", style: "margin-top:10px;min-height:64px" });
+    const btn = el("button", { class: "btn small", style: "margin-top:6px", onclick: async () => { btn.disabled = true; if (await addComment(r.key, ta.value)) ta.value = ""; btn.disabled = false; } }, "Publicar comentario");
+    body.append(ta, btn);
+  }
+  body.scrollTop = keepScroll;
+}
+async function summarizeRow(r) {
+  const d = r.primary; const parts = [];
+  let size = 0;
+  for (let u = 1; u <= Math.min(d.units, 6); u++) { const c = S.chunks.get(d.n + ":" + u); if (c) { parts.push(c.text); size += c.text.length; if (size > 14000) break; } }
+  if (!parts.length) { sideNotice("El texto aún se está cargando; intente en unos segundos."); return; }
+  const btn = $("sumBtn"); if (btn) { btn.disabled = true; btn.textContent = "Resumiendo…"; }
+  try {
+    const { text } = await sample(`Resume en español, en 2 a 3 oraciones (máximo 70 palabras), de qué trata este documento de la CITEL CCP.II: qué propone o informa, quién lo presenta y su relación con la CMR-27 si la tiene. Solo el resumen, sin encabezados.\n\nDocumento ${r.docNo} — ${r.title}\n\n${parts.join("\n\n").slice(0, 14000)}`, { modelTier: "quick" });
+    await saveSummary(r.key, text.trim());
+  } catch (e) { sideNotice(errText(e)); }
+  finally { if (btn) { btn.disabled = false; } }
+}
+
+// Lector de texto (resultados de búsqueda y citas)
+function renderUnits(body, d, unit, terms) {
+  for (let u = Math.max(1, unit - 1); u <= Math.min(d.units, unit + 1); u++) {
+    const c = S.chunks.get(d.n + ":" + u); if (!c) continue;
+    body.append(el("div", { class: "unit" + (u === unit ? " focus" : ""), id: "u-" + u }, el("h3", {}, c.loc), linkifyRR(el("pre", {}, highlight(c.text, terms)))));
+  }
+  if (!S.ready) body.append(el("p", { class: "note" }, "El texto se está cargando…"));
+  else if (!body.querySelector(".unit")) body.append(el("p", { class: "note" }, "Este documento no tiene texto extraíble."));
+  const f = body.querySelector(".unit.focus"); if (f) requestAnimationFrame(() => { body.scrollTop = f.offsetTop - 8; });
+}
+function setNav(d, unit, go) {
+  $("rPrev").disabled = unit <= 1; $("rNext").disabled = unit >= d.units;
+  $("rPrev").onclick = () => go(unit - 1); $("rNext").onclick = () => go(unit + 1);
+  $("rCopy").onclick = async () => {
+    const p = d.rel.split("/").slice(1).join("\\");
+    try { await navigator.clipboard.writeText(p); $("rCopy").textContent = "Ruta copiada"; } catch { $("rCopy").textContent = "No se pudo copiar"; }
+    setTimeout(() => ($("rCopy").textContent = "Copiar ruta"), 1800);
+  };
+}
+function openText(n, unit, terms = []) {
+  const d = S.docs.get(n); if (!d) return;
+  unit = Math.max(1, Math.min(d.units || 1, unit));
+  sideState = { mode: "text", n, unit, terms };
+  openSide(); $("sTabs").hidden = true;
+  $("sTitle").textContent = d.c?.docNo || d.name;
+  $("sPath").textContent = (d.c?.ctitle || d.title || "") + (d.c?.ctitle || d.title ? " · " : "") + d.rel.split("/").slice(1).join(" / ");
+  const body = $("sBody"); body.replaceChildren();
+  const row = d.section === "Reuniones del CCP.II" ? S.rows.find((r) => r.docs.includes(d)) : null;
+  if (row) body.append(el("button", { class: "btn ghost small", style: "margin-top:10px", onclick: () => openRow(row.key) }, "Ver ficha y comentarios"));
+  renderUnits(body, d, unit, terms);
+  $("sNav").hidden = false; setNav(d, unit, (u) => openText(n, u, terms));
+}
+function backButton(prev) {
+  if (!prev || !["text", "res", "rr"].includes(prev.mode)) return null;
+  const go = () => prev.mode === "text" ? openText(prev.n, prev.unit, prev.terms) : prev.mode === "res" ? openResolution(prev.num, prev.prev) : openRR(prev.id, prev.prev);
+  return el("button", { class: "btn ghost small", style: "margin-top:10px", onclick: go }, "← Volver");
+}
+function openResolution(num, prevOverride) {
+  const r = S.rr?.resolutions?.[num]; if (!r) return;
+  const prev = prevOverride !== undefined ? prevOverride : (sideState && !$("side").hidden ? sideState : null);
+  sideState = { mode: "res", num, prev }; openSide(); $("sTabs").hidden = true; $("sNav").hidden = true;
+  $("sTitle").textContent = r.ref; $("sPath").textContent = r.title;
+  const body = $("sBody"); body.replaceChildren(); const b = backButton(prev); if (b) body.append(b);
+  body.append(el("p", { class: "note", style: "margin-top:10px" }, "Texto del Reglamento de Radiocomunicaciones, Vol. 3 (ed. 2024)."));
+  body.append(linkifyRR(el("pre", {}, r.text))); body.scrollTop = 0;
+}
+
+// ---------- Reglamento de Radiocomunicaciones, Vol. 1: enlaces a disposiciones ----------
+const RRNUM = "\\d{1,2}[A-Z]?\\.\\d{1,3}[A-Z]{0,3}(?:\\.\\d{1,2})?";
+const RRRE = new RegExp(`\\b((?:n[úu]meros?|n[úu]ms?\\.|Nos?\\.|N\\.?\\s?º|RR|notas?|footnotes?|provisions?|disposici[óo]n(?:es)?)\\s+)(${RRNUM}(?:(?:\\s*,\\s*|\\s+(?:y|e|o|and|or|a|to)\\s+)${RRNUM})*)|\\b(Art[íi]culos?|Articles?)\\s+(\\d{1,2}[A-Z]?)\\b|\\b(Resoluci[óo]n|Resolution)\\s+(\\d{1,3}[A-Z]?)(?=\\s*\\()`, "g");
+const provOf = (id) => S.rr1?.prov?.[id] ? id : S.rr1?.prov?.[id.replace(/\.$/, "")] ? id.replace(/\.$/, "") : null;
+function rrNodes(text) {
+  const out = []; let last = 0, m; RRRE.lastIndex = 0;
+  while ((m = RRRE.exec(text))) {
+    const parts = [];
+    if (m[2]) {
+      let any = false; const seg = m[2]; const nre = new RegExp(RRNUM, "g"); let k = 0, x;
+      parts.push(m[1]);
+      while ((x = nre.exec(seg))) { parts.push(seg.slice(k, x.index)); const id = provOf(x[0]); if (id) { any = true; parts.push(el("button", { class: "rrlink", title: "RR núm. " + id, onclick: (e) => { e.stopPropagation(); openRR(id); } }, x[0])); } else parts.push(x[0]); k = nre.lastIndex; }
+      parts.push(seg.slice(k)); if (!any) continue;
+    } else if (m[4]) {
+      const art = m[4]; if (!S.rr1?.articles?.[art]) continue;
+      parts.push(el("button", { class: "rrlink", title: "RR Artículo " + art + " · " + S.rr1.articles[art].title, onclick: (e) => { e.stopPropagation(); openRR("A" + art); } }, m[0]));
+    } else if (m[6]) {
+      const rn = m[6]; if (!S.rr?.resolutions?.[rn]) continue;
+      parts.push(el("button", { class: "rrlink", title: S.rr.resolutions[rn].title, onclick: (e) => { e.stopPropagation(); openResolution(rn); } }, m[0]));
+    }
+    out.push(text.slice(last, m.index), ...parts); last = RRRE.lastIndex;
+  }
+  if (!out.length) return null;
+  out.push(text.slice(last)); return out;
+}
+function linkifyRR(root) {
+  if (!S.rr1 && !S.rr) return root;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.parentElement?.closest("button,a") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) { const parts = rrNodes(n.nodeValue); if (parts) n.replaceWith(...parts.filter((p) => p !== "")); }
+  return root;
+}
+function openRR(id, prevOverride) {
+  if (!S.rr1) return;
+  const prev = prevOverride !== undefined ? prevOverride : (sideState && !$("side").hidden ? sideState : null);
+  const isArt = id.startsWith("A"); const art = isArt ? id.slice(1) : S.rr1.prov[id]?.a; const A = S.rr1.articles[art];
+  if (!A || (!isArt && !S.rr1.prov[id])) return;
+  sideState = { mode: "rr", id, prev }; openSide(); $("sTabs").hidden = true; $("sNav").hidden = true;
+  $("sTitle").textContent = isArt ? "RR · Artículo " + art : "RR · número " + id;
+  $("sPath").textContent = "Artículo " + art + " · " + A.title + (A.chapter ? " (Capítulo: " + A.chapter + ")" : "");
+  const body = $("sBody"); body.replaceChildren(); const b = backButton(prev); if (b) body.append(b);
+  body.append(el("p", { class: "note", style: "margin-top:10px" }, "Texto del Reglamento de Radiocomunicaciones, Vol. 1 Artículos (ed. 2024)."));
+  if (!isArt) {
+    body.append(el("div", { class: "prov" }, el("h3", {}, id), linkifyRR(el("pre", {}, S.rr1.prov[id].t))));
+    body.append(el("button", { class: "btn ghost small", onclick: () => openRR("A" + art, prev) }, "Ver todo el Artículo " + art));
+  } else {
+    const ids = Object.keys(S.rr1.prov).filter((k) => S.rr1.prov[k].a === art);
+    const f = el("input", { type: "search", placeholder: "Filtrar disposiciones de este artículo (p. ej. 13,75 GHz)", style: "width:100%;margin:6px 0" });
+    const list = el("div");
+    const draw = () => { const q = normalize(f.value.trim()); list.replaceChildren(); let shown = 0;
+      for (const k of ids) { const t = S.rr1.prov[k].t; if (q && !normalize(k + " " + t).includes(q)) continue; if (++shown > 150) { list.append(el("p", { class: "note" }, "Se muestran 150 disposiciones; filtre para ver otras.")); break; }
+        list.append(el("div", { class: "prov" }, el("h3", {}, el("button", { class: "linkish", onclick: () => openRR(k, prev) }, k)), linkifyRR(el("pre", {}, t)))); }
+      if (!shown) list.append(el("p", { class: "note" }, "Ninguna disposición coincide.")); };
+    f.oninput = draw; body.append(el("p", { class: "note" }, ids.length + " disposiciones."), f, list); draw();
+  }
+  body.scrollTop = 0;
+}
+
+// ---------- RPC ----------
+let currentItem = "1.1";
+const methodsFor = (id) => S.methods.filter((m) => m.item === id || (id === "7" && m.item === "7"));
+function stageRowsFor(id) {
+  return S.rows.filter((r) => r.wrc.includes(id) && r.stage && (r.wg === "3.1" || /^GT-CMR27/i.test(r.primary.name) || r.temario.includes("3.1")));
+}
+function highestStage(id) {
+  const st = new Set(stageRowsFor(id).filter((r) => /^GT-CMR27/i.test(r.primary.name) || /CITEL\/GT/.test(r.docNo)).map((r) => r.stage));
+  return [...STAGES].reverse().map(([s]) => s).find((s) => st.has(s)) || "";
+}
+function renderRpcList() {
+  const box = $("aiList"); box.replaceChildren(); if (!S.rr) { box.append(el("p", { class: "note" }, "No se cargó el orden del día.")); return; }
+  const groups = [["Puntos 1.1 a 1.19", (i) => i.id.startsWith("1.")], ["Puntos permanentes", (i) => !i.id.startsWith("1.") && i.id !== "1" && i.id !== "9"]];
+  for (const [g, f] of groups) {
+    box.append(el("div", { class: "grp" }, g));
+    for (const it of S.rr.items.filter(f)) {
+      const st = highestStage(it.id); const nm = methodsFor(it.id).reduce((n, m) => n + m.methods.length, 0);
+      box.append(el("button", { "aria-pressed": String(it.id === currentItem), onclick: () => selectItem(it.id) }, el("b", {}, it.id), el("span", { class: "t" }, it.text.replace(/^considerar,?\s*/i, "").slice(0, 90)), st ? el("span", { class: "stage " + st }, st) : (nm ? el("span", { class: "chip" }, nm + " mét.") : null)));
+    }
+  }
+}
+function selectItem(id) {
+  if (!S.rr) return;
+  currentItem = id; try { localStorage.setItem("cmr27.item", id); } catch {}
+  for (const b of $("aiList").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.querySelector("b")?.textContent === id));
+  const it = S.rr.items.find((i) => i.id === id); if (!it) return;
+  const box = $("aiDetail"); box.replaceChildren();
+  // a) Texto del punto y resoluciones
+  const resChips = [...it.resolutions.map((n) => [n, true]), ...(it.related || []).map((n) => [n, false])];
+  box.append(el("div", { class: "card" },
+    el("div", { class: "label" }, "Resolución 813 (CMR-23) · punto " + id),
+    linkifyRR(el("p", { class: "restext" }, it.id + " " + it.text)),
+    resChips.length ? el("div", { class: "label", style: "margin-top:12px" }, "Resoluciones (vista previa)") : null,
+    el("div", { class: "reschips" }, resChips.map(([n, main]) => S.rr.resolutions[n] ? el("button", { class: "chip" + (main ? " ai" : ""), title: S.rr.resolutions[n].title, onclick: () => openResolution(n) }, S.rr.resolutions[n].ref + (main ? "" : " · relacionada")) : null),
+      el("button", { class: "chip", onclick: () => openResolution("813") }, "Resolución 813 completa")),
+    el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { show("ask"); $("question").value = `Resume el estado del punto ${id} de la CMR-27: métodos del proyecto de texto CPM, posición y avance de CITEL (PV, PP, DIAP, IAP) y aportes de las administraciones, con citas.`; $("question").focus(); } }, "Preguntar a Claude sobre este punto"))));
+  // b) Métodos
+  const ms = methodsFor(id);
+  const mc = el("div", { class: "card" }, el("h2", { class: "sec" }, "Métodos para satisfacer el punto"), el("p", { class: "lead", style: "margin-bottom:0" }, "Según los proyectos de texto CPM en los informes de presidentes de los grupos de trabajo UIT-R cargados."));
+  if (!ms.length) mc.append(el("p", { class: "note" }, "No hay un proyecto de texto CPM para este punto en la sección Grupos de Trabajo UIT. Suba el informe del grupo responsable para verlo aquí."));
+  for (const m of ms) {
+    const d = S.docs.get(m.n);
+    mc.append(el("div", { style: "margin-top:14px" },
+      el("div", { class: "tags" }, el("span", { class: "chip ai" }, m.group || "UIT-R"), m.topic ? el("span", { class: "chip" }, "Tema " + m.topic) : null, el("span", { class: "chip" }, m.date || ""), el("button", { class: "chip", onclick: () => openText(m.n, 1, []) }, (d?.title || "").slice(0, 70) + " →")),
+      m.methods.length ? el("div", { class: "methods" }, m.methods.map((x) => el("div", { class: "method" },
+        el("b", {}, x.name), x.heading ? el("div", { class: "note" }, x.heading.slice(0, 160)) : null,
+        el("p", {}, (x.short || x.detail || "").slice(0, 320) + ((x.short || x.detail || "").length > 320 ? "…" : "")),
+        x.unit ? el("button", { class: "linkish more", onclick: () => openText(m.n, x.unit, [normalize(x.name.replace("Método", "method"))]) }, "Leer en el documento →") : null))) : el("p", { class: "note" }, "No se identificaron métodos con el formato estándar; abra el documento.")));
+  }
+  box.append(mc);
+  // c) Avance CCP.II
+  const rows = stageRowsFor(id);
+  const official = rows.filter((r) => /^GT-CMR27/i.test(r.primary.name) || /CITEL\/GT/.test(r.docNo));
+  const contribs = rows.filter((r) => !official.includes(r));
+  const pc = el("div", { class: "card" }, el("h2", { class: "sec" }, "Avance del CCP.II · Grupo de Trabajo CMR"),
+    el("p", { class: "lead", style: "margin-bottom:0" }, "Documentos del GT-CMR (numeración CITEL/GT/CMR-27) por etapa. Se resalta la revisión más reciente de cada etapa."));
+  const pipe = el("div", { class: "pipeline" });
+  for (const [s, label] of STAGES) {
+    const list = official.filter((r) => r.stage === s).sort((a, b) => (b.meeting || 0) - (a.meeting || 0) || revNum(b) - revNum(a));
+    const col = el("div", { class: "col" + (list.length ? "" : " empty") }, el("h4", {}, el("span", { class: "stage " + s }, s), label));
+    if (!list.length) col.append(el("div", { class: "note" }, "Sin documentos."));
+    list.slice(0, 8).forEach((r, i) => col.append(el("button", { class: "pdoc" + (i === 0 ? " latest" : ""), onclick: () => openRow(r.key) }, el("div", { class: "no" }, (r.docNo || r.primary.name) + " · R" + (r.meeting || "?")), (r.topic ? "Tema " + r.topic + " · " : "") + r.title.slice(0, 110))));
+    if (list.length > 8) col.append(el("div", { class: "note", style: "margin-top:6px" }, `y ${list.length - 8} revisiones anteriores`));
+    pipe.append(col);
+  }
+  pc.append(pipe);
+  pc.append(el("div", { class: "label", style: "margin-top:18px" }, `Contribuciones de administraciones y miembros (${contribs.length})`));
+  const cl = el("div", { class: "contrib" });
+  for (const r of contribs.sort((a, b) => (b.meeting || 0) - (a.meeting || 0))) cl.append(el("button", { onclick: () => openRow(r.key) },
+    el("span", {}, el("span", { class: "stage " + r.stage }, r.stage), " R" + (r.meeting || "?")), el("span", {}, r.delegations.join(", ") || "—"), el("span", { class: "ti" }, r.title.slice(0, 160))));
+  if (!contribs.length) cl.append(el("div", { class: "note", style: "padding:8px 0" }, "Sin contribuciones identificadas para este punto."));
+  pc.append(cl);
+  box.append(pc);
+}
+const revNum = (r) => { const m = (r.docNo || r.primary.name).match(/rev\.?\s*(\d+)|r(\d+)(?:_|$)/i); return m ? Number(m[1] || m[2]) : 0; };
+
+// ---------- CCP.II otros grupos ----------
+const WG_TABS = [["3.2", "Servicios Terrestres"], ["3.3", "Gestión del Espectro"], ["3.4", "Satelitales y Científicos"], ["3.5", "Radiodifusión"], ["plen", "Plenaria y otros"]];
+let wgSel = "3.2", gPage = 0;
+function renderWGTabs() {
+  const box = $("wgTabs"); box.replaceChildren();
+  for (const [k, label] of WG_TABS) {
+    const n = S.rows.filter((r) => rowFilter(r, { wgOnly: k }) && r.wg !== "3.1").length;
+    box.append(el("button", { "aria-pressed": String(wgSel === k), onclick: () => { wgSel = k; gPage = 0; renderWGTabs(); renderWG(); } }, (k === "plen" ? "" : k + " · ") + label, el("span", {}, fmtN(n))));
+  }
+}
+function renderWG() {
+  if (!S.rows.length) return;
+  const f = { meeting: $("gMeeting").value, deleg: $("gDeleg").value, text: $("gText").value.trim(), wgOnly: wgSel };
+  const rows = S.rows.filter((r) => r.wg !== "3.1" && !(r.temario.includes("3.1") && !r.temario.includes(wgSel)) && rowFilter(r, f));
+  renderTable({ body: $("gRows"), meta: $("gMeta"), pager: $("gPager"), rows, page: gPage, setPage: (p) => { gPage = p; renderWG(); }, withWrc: false });
+}
+["gMeeting", "gDeleg"].forEach((id) => $(id).addEventListener("change", () => { gPage = 0; renderWG(); }));
+$("gText").addEventListener("input", () => { gPage = 0; renderWG(); });
+
+// ---------- Preguntar (Claude con herramientas del índice) ----------
+const RULES = `Eres un asistente para la delegación de Costa Rica (SUTEL) que prepara la CMR-27. Respondes preguntas usando EXCLUSIVAMENTE un repositorio de documentos al que accedes con las herramientas buscar_documentos, leer_fragmento, listar_documentos, orden_del_dia, avance_ccpii y reglamento_rr.
+El repositorio tiene dos secciones: "Reuniones del CCP.II" (una subcarpeta por reunión, p. ej. "Reunión 48 (CLM)"; la de número mayor es la más reciente) y "Grupos de Trabajo UIT" (informes de presidentes de grupos de trabajo UIT-R; cada anexo es un archivo R23-WPxx-C-NNNN!Nyy con título como "Draft CPM text for WRC-27 agenda item 1.x" o "Working document"). Distingue proyectos de texto CPM (más maduros) de documentos de trabajo. Los documentos CITEL suelen venir en español (_e) e inglés (_i) con el mismo contenido. En el GT-CMR de la CITEL las etapas son PV (puntos de vista preliminares), PP (propuestas preliminares), DIAP (proyectos de propuesta interamericana) e IAP (propuestas interamericanas).
+Método:
+1. Busca varias veces con términos técnicos cortos, en español Y en inglés. Usa filtros (punto_agenda, reunion_o_grupo, seccion) cuando la pregunta lo indique. Para el texto oficial de un punto usa orden_del_dia; para el estado CITEL usa avance_ccpii.
+2. Lee con leer_fragmento las páginas o secciones que vayas a usar antes de afirmar algo detallado.
+3. Responde en español, claro y estructurado (párrafos breves o viñetas; encabezados con ### solo si ayudan). Distingue quién dice qué: CITEL/CCP.II, administraciones concretas, grupos UIT-R.
+4. CITA cada afirmación inmediatamente después con el marcador exacto que devuelven las herramientas, con la forma [[doc_id:unidad]]. Varios: [[12:4]][[7:1]]. No inventes marcadores.
+5. Si los documentos no contienen la respuesta, dilo de forma explícita e indica qué buscaste. No completes con conocimiento general salvo que lo marques como "(fuera del repositorio)".
+6. No incluyas una lista de fuentes al final; la página la genera a partir de tus marcadores.
+7. Relaciona la respuesta con el Reglamento de Radiocomunicaciones cuando corresponda: si un documento menciona una disposición (p. ej. núm. 5.502, nota 5.338A, Artículo 21, Artículo 22) o la pregunta trata de atribuciones, límites o procedimientos, consulta su texto con reglamento_rr y explica brevemente qué establece. Escribe las referencias exactamente así para que se vuelvan enlaces: "RR núm. 5.502", "RR Artículo 21", "Resolución 750 (Rev.CMR-19)". El RR no lleva marcador [[ ]].`;
+const tools = [
+  { name: "buscar_documentos", description: "Búsqueda de texto completo (sin distinguir tildes ni mayúsculas). Devuelve fragmentos con su marcador [[doc_id:unidad]], documento, ubicación y extracto. Use comillas para frases exactas.",
+    inputSchema: { type: "object", properties: { consulta: { type: "string" }, punto_agenda: { type: "string", description: 'Punto CMR-27, p. ej. "1.7"' }, seccion: { type: "string", enum: SECTIONS }, reunion_o_grupo: { type: "string", description: 'p. ej. "Reunión 48 (CLM)" o "GT 5D · Informe del presidente, oct. 2026"' }, tipo: { type: "string", enum: ["pdf", "word", "excel"] }, limite: { type: "integer" } }, required: ["consulta"] },
+    execute(input) {
+      const q = String(input.consulta || "").trim(); if (!q) throw new Error("consulta vacía");
+      if (!S.ready) throw new Error("el índice de texto aún se está cargando; reintente en unos segundos");
+      logActivity(`Buscando «${q}»${input.punto_agenda ? " en punto " + input.punto_agenda : ""}`);
+      const r = search(q, { section: input.seccion ? String(input.seccion) : "", sub: input.reunion_o_grupo ? String(input.reunion_o_grupo) : "", agenda: input.punto_agenda ? String(input.punto_agenda) : "", type: input.tipo ? String(input.tipo) : "" }, Math.max(1, Math.min(15, Number(input.limite) || 10)), 3);
+      return { total: r.total, resultados: r.hits.map((h) => ({ cita: `[[${h.c.n}:${h.c.unit}]]`, seccion: h.d.section, reunion_o_grupo: h.d.sub, documento: h.d.name, numero: h.d.c?.docNo, titulo: (h.d.c?.ctitle || h.d.title || "").slice(0, 160), presentado_por: h.d.c?.delegations, etapa: h.d.c?.stage, ubicacion: h.c.loc, extracto: snippetText(h.c.text, h.terms, 600) })) };
+    } },
+  { name: "leer_fragmento", description: "Texto completo de una página (PDF), sección (Word) o bloque de filas (Excel), con unidades vecinas opcionales.",
+    inputSchema: { type: "object", properties: { doc_id: { type: "integer" }, unidad: { type: "integer" }, contexto: { type: "integer" } }, required: ["doc_id", "unidad"] },
+    execute(input) {
+      const n = Number(input.doc_id), u = Number(input.unidad), k = Math.max(0, Math.min(2, Number(input.contexto) || 0));
+      const d = S.docs.get(n); if (!d) throw new Error("doc_id inexistente: " + n);
+      logActivity(`Leyendo ${d.name}, unidad ${u}`);
+      const out = []; let size = 0;
+      for (let x = Math.max(1, u - k); x <= Math.min(d.units, u + k); x++) { const c = S.chunks.get(n + ":" + x); if (!c) continue; const t = c.text.slice(0, Math.max(0, 9000 - size)); size += t.length; out.push({ cita: `[[${n}:${x}]]`, ubicacion: c.loc, texto: t }); }
+      if (!out.length) throw new Error(`El documento tiene ${d.units} unidades`);
+      return { documento: d.name, numero: d.c?.docNo, ruta: d.rel, unidades: out };
+    } },
+  { name: "listar_documentos", description: "Lista documentos CCP.II (uno por documento, con número, título, delegación, temario, punto CMR y etapa) o de la sección UIT, con filtros.",
+    inputSchema: { type: "object", properties: { texto: { type: "string" }, punto_agenda: { type: "string" }, reunion: { type: "integer" }, delegacion: { type: "string" }, seccion: { type: "string", enum: SECTIONS }, limite: { type: "integer" } } },
+    execute(input) {
+      const lim = Math.max(1, Math.min(60, Number(input.limite) || 30));
+      logActivity("Listando documentos" + (input.punto_agenda ? " del punto " + input.punto_agenda : ""));
+      if (input.seccion === "Grupos de Trabajo UIT") {
+        const t = input.texto ? normalize(String(input.texto)) : "";
+        const all = [...S.docs.values()].filter((d) => d.section === "Grupos de Trabajo UIT" && (!input.punto_agenda || d.agenda.includes(String(input.punto_agenda))) && (!t || normalize(d.rel + " " + d.title).includes(t)));
+        return { total: all.length, documentos: all.slice(0, lim).map((d) => ({ cita: `[[${d.n}:1]]`, grupo: d.sub, documento: d.name, titulo: d.title, fecha: d.docDate })) };
+      }
+      const rows = S.rows.filter((r) => rowFilter(r, { meeting: input.reunion ? String(input.reunion) : "", deleg: "", wrc: input.punto_agenda ? String(input.punto_agenda) : "", text: input.texto ? String(input.texto) : "" }) && (!input.delegacion || normalize(r.delegations.join(" ")).includes(normalize(String(input.delegacion)))));
+      return { total: rows.length, documentos: rows.slice(0, lim).map((r) => ({ cita: `[[${r.primary.n}:1]]`, numero: r.docNo, titulo: r.title.slice(0, 160), reunion: r.meeting, presentado_por: r.delegations, temario: r.temarioRaw, punto_cmr: r.wrc, etapa: r.stage, resumen: rowSummary(r).slice(0, 300), categoria: catOf(r.key) || undefined, comentarios: commentsOf(r.key).length || undefined })) };
+    } },
+  { name: "orden_del_dia", description: "Texto oficial de un punto del orden del día CMR-27 (Resolución 813) y de sus resoluciones asociadas del RR Vol. 3.",
+    inputSchema: { type: "object", properties: { punto: { type: "string" }, incluir_resoluciones: { type: "boolean" } }, required: ["punto"] },
+    execute(input) {
+      const it = S.rr?.items.find((i) => i.id === String(input.punto)); if (!it) throw new Error("punto no encontrado");
+      logActivity("Consultando la Res. 813, punto " + it.id);
+      return { punto: it.id, texto: it.text, resoluciones: it.resolutions.map((n) => ({ ref: S.rr.resolutions[n]?.ref, titulo: S.rr.resolutions[n]?.title, texto: input.incluir_resoluciones ? S.rr.resolutions[n]?.text.slice(0, 12000) : undefined })), relacionadas: (it.related || []).map((n) => S.rr.resolutions[n]?.ref), nota: "Fuente: RR Vol. 3 (2024). Cítalo como (Res. 813, punto X), no con marcador [[ ]]." };
+    } },
+  { name: "avance_ccpii", description: "Estado del GT-CMR de la CITEL para un punto: documentos por etapa (PV, PP, DIAP, IAP) con reunión y número, contribuciones de administraciones, y métodos del proyecto de texto CPM.",
+    inputSchema: { type: "object", properties: { punto: { type: "string" } }, required: ["punto"] },
+    execute(input) {
+      const id = String(input.punto); logActivity("Revisando el avance CITEL del punto " + id);
+      const rows = stageRowsFor(id);
+      const map = (r) => ({ cita: `[[${r.primary.n}:1]]`, numero: r.docNo, reunion: r.meeting, etapa: r.stage, tema: r.topic || undefined, titulo: r.title.slice(0, 140), presentado_por: r.delegations });
+      return { punto: id, etapa_mas_avanzada: highestStage(id) || "ninguna", documentos_gt_cmr: rows.filter((r) => /^GT-CMR27/i.test(r.primary.name) || /CITEL\/GT/.test(r.docNo)).map(map), contribuciones: rows.filter((r) => !(/^GT-CMR27/i.test(r.primary.name) || /CITEL\/GT/.test(r.docNo))).map(map),
+        metodos_cpm: methodsFor(id).map((m) => ({ cita: `[[${m.n}:1]]`, grupo: m.group, fecha: m.date, tema: m.topic, metodos: m.methods.map((x) => ({ metodo: x.name, resumen: (x.short || x.heading || "").slice(0, 200), cita: x.unit ? `[[${m.n}:${x.unit}]]` : undefined })) })) };
+    } },
+  { name: "reglamento_rr", description: "Reglamento de Radiocomunicaciones, Vol. 1 (Artículos, ed. 2024): texto de una disposición por su número (p. ej. 5.502, 5.338A, 9.11A, 21.5, 22.2), el índice de un Artículo, o búsqueda de texto en las disposiciones (p. ej. una banda «13,75-14 GHz» o «IMT»).",
+    inputSchema: { type: "object", properties: { numero: { type: "string", description: "Número de disposición, p. ej. 5.502" }, articulo: { type: "string", description: "Número de Artículo, p. ej. 21" }, buscar: { type: "string", description: "Texto a buscar en las disposiciones" }, limite: { type: "integer" } } },
+    execute(input) {
+      if (!S.rr1) throw new Error("RR Vol. 1 no disponible");
+      const P = S.rr1.prov;
+      if (input.numero) { const id = provOf(String(input.numero).replace(/^(RR|No\.?|n[úu]m\.?)\s*/i, "").trim()); logActivity("Consultando RR núm. " + input.numero);
+        if (!id) throw new Error("disposición no encontrada: " + input.numero);
+        return { numero: id, articulo: P[id].a + " · " + S.rr1.articles[P[id].a].title, texto: P[id].t.slice(0, 12000), cita: "RR núm. " + id }; }
+      const lim = Math.max(1, Math.min(25, Number(input.limite) || 12));
+      const t = input.buscar ? normalize(String(input.buscar)) : "";
+      const art = input.articulo ? String(input.articulo).replace(/\D*$/, "").trim() : "";
+      if (art && !S.rr1.articles[art]) throw new Error("Artículo no encontrado: " + art);
+      logActivity(t ? "Buscando «" + input.buscar + "» en el RR" + (art ? " (Art. " + art + ")" : "") : "Consultando RR Artículo " + art);
+      const ids = Object.keys(P).filter((k) => (!art || P[k].a === art) && (!t || normalize(k + " " + P[k].t).includes(t)));
+      return { articulo: art ? art + " · " + S.rr1.articles[art].title : undefined, total: ids.length, disposiciones: ids.slice(0, lim).map((k) => ({ numero: k, cita: "RR núm. " + k, texto: t || ids.length <= 6 ? P[k].t.slice(0, 2500) : P[k].t.slice(0, 220) })) };
+    } },
+];
+let sample = null, turns = [], ctl = null, activityBox = null;
+function logActivity(s) { if (activityBox) activityBox.append(el("div", {}, "› " + s)); }
+const ERR = { limite_diario: "Se alcanzó el límite diario de consultas a Claude del equipo. Intente mañana o pida al administrador que lo aumente.", refused: "Claude no respondió esta consulta. Reformúlela.", network: "Sin conexión con el servidor del equipo.", not_granted: "No se dio permiso para usar Claude en esta página. La búsqueda sigue disponible.", rate_limited: "Demasiadas consultas seguidas. Espere un momento y vuelva a intentar.", prompt_too_large: "La conversación es muy larga. Inicie una nueva conversación.", sampling_disabled: "Las respuestas con Claude no están habilitadas para su cuenta.", session_expired: "Su sesión expiró. Recargue la página." };
+const errText = (e) => ERR[e?.code] || "No se pudo completar. Intente de nuevo o reformule.";
+function renderAnswer(md, container, citedOrder) {
+  container.replaceChildren(); const lines = md.replace(/\r/g, "").split("\n"); let list = null, para = [];
+  const flush = () => { if (para.length) { container.append(inline(el("p"), para.join(" "), citedOrder)); para = []; } };
+  for (const raw of lines) {
+    const line = raw.trimEnd(); const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/); const h = line.match(/^#{1,4}\s+(.*)$/);
+    if (!line.trim()) { flush(); list = null; continue; }
+    if (h) { flush(); list = null; container.append(inline(el("h4"), h[1], citedOrder)); continue; }
+    if (li) { flush(); const ordered = /^\s*\d/.test(line); if (!list || list.tagName !== (ordered ? "OL" : "UL")) { list = el(ordered ? "ol" : "ul"); container.append(list); } list.append(inline(el("li"), li[1], citedOrder)); continue; }
+    list = null; para.push(line.trim());
+  }
+  flush(); linkifyRR(container);
+}
+const shortLoc = (loc) => loc.replace(/^página /, "p. ").replace(/^sección (\d+).*/, "secc. $1").replace(/^hoja «(.+)», filas (.*)$/, "$1 $2");
+function inline(node, text, citedOrder) {
+  const re = /\[\[(\d+):(\d+)\]\]|\*\*([^*]+)\*\*|`([^`]+)`/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    node.append(text.slice(last, m.index));
+    if (m[1]) { const n = Number(m[1]), u = Number(m[2]), d = S.docs.get(n), c = S.chunks.get(n + ":" + u);
+      if (d && c) { const key = n + ":" + u; if (!citedOrder.has(key)) citedOrder.set(key, citedOrder.size + 1); node.append(el("button", { class: "cite", title: d.name + " — " + c.loc, onclick: () => openText(n, u, []) }, citedOrder.get(key) + " · " + shortLoc(c.loc))); } }
+    else if (m[3]) node.append(el("strong", {}, m[3])); else if (m[4]) node.append(el("code", {}, m[4]));
+    last = re.lastIndex;
+  }
+  node.append(text.slice(last)); return node;
+}
+function renderSources(box, citedOrder) {
+  box.replaceChildren(); if (!citedOrder.size) return; const ol = el("ol");
+  for (const [key, i] of citedOrder) { const [n, u] = key.split(":").map(Number); const d = S.docs.get(n), c = S.chunks.get(key);
+    ol.append(el("li", { value: i }, el("button", { class: "linkish", onclick: () => openText(n, u, []) }, d.c?.docNo || d.name), " — " + c.loc, el("div", { class: "note" }, d.rel.split("/").slice(1).join(" / ")))); }
+  box.append(el("div", { class: "label" }, "Fuentes citadas"), ol);
+}
+async function ask(qText) {
+  const q = (qText ?? $("question").value).trim(); if (!q) return;
+  if (!S.ready) { $("askNote").textContent = "El índice de texto aún se está cargando; intente en unos segundos."; return; }
+  if (!sample) { $("askNote").textContent = "Las respuestas con Claude no están disponibles aquí. Use la búsqueda del Dashboard."; return; }
+  $("question").value = ""; const thread = $("thread");
+  const ans = el("div", { class: "a" }); activityBox = el("div", { class: "activity" }); const text = el("div", {}, el("p", { class: "note" }, "Pensando…")); const src = el("div", { class: "sources" });
+  ans.append(activityBox, text, src); thread.append(el("div", { class: "q" }, q), ans); ans.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  turns.push({ role: "user", content: q }); ctl = new AbortController(); $("askBtn").disabled = true; $("stopBtn").hidden = false; const cited = new Map();
+  try {
+    const r = await sample([{ role: "user", content: RULES }, ...turns], { tools, signal: ctl.signal, cache: false, onText: ({ text: t }) => { cited.clear(); renderAnswer(t, text, cited); } });
+    cited.clear(); renderAnswer(r.text, text, cited); renderSources(src, cited);
+    if (r.truncated) ans.append(el("p", { class: "note" }, "La respuesta se cortó. Divida la pregunta."));
+    turns.push({ role: "assistant", content: r.text });
+  } catch (e) {
+    turns.pop(); if (e?.text) { cited.clear(); renderAnswer(e.text, text, cited); renderSources(src, cited); } else text.replaceChildren();
+    if (e?.code !== "cancelled") text.append(el("p", { class: "note", style: "color:var(--warn)" }, errText(e)));
+    if (e?.code === "not_granted" || e?.code === "sampling_disabled") sample = null;
+  } finally { $("askBtn").disabled = false; $("stopBtn").hidden = true; $("newBtn").hidden = turns.length === 0; activityBox = null; if (turns.length > 12) turns = turns.slice(-12); }
+}
+$("askBtn").onclick = () => ask();
+$("question").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask(); });
+$("stopBtn").onclick = () => ctl?.abort();
+$("newBtn").onclick = () => { turns = []; $("thread").replaceChildren(); $("newBtn").hidden = true; };
+function renderExamples() {
+  const ex = ["¿Cómo evolucionó la posición de CITEL sobre el punto 1.7 entre las reuniones 43 y 48?", "¿Qué métodos propone el GT 4C para el punto 1.13 y cuál apoyan las administraciones de la región?", "¿Qué documentos ha presentado Costa Rica en las reuniones del CCP.II?"];
+  const box = $("examples"); box.replaceChildren(); for (const t of ex) box.append(el("button", { onclick: () => { $("question").value = t; ask(); } }, t));
+}
+
+// Inicio
+try { const v = localStorage.getItem("cmr27.view2"); if (v) show(v); const it = localStorage.getItem("cmr27.item"); if (it) currentItem = it; } catch {}
+load();
+initShared();
+if (window.claude?.use) claude.use("sample").then((s) => { sample = s; if (!s) $("askNote").textContent = "Las preguntas a Claude no están disponibles: falta configurar el servidor del equipo (config.js). La búsqueda sí funciona."; });
+else $("askNote").textContent = "Las preguntas a Claude no están disponibles: falta configurar el servidor del equipo (config.js). La búsqueda sí funciona.";
+})();
+</script>
+</body>
+</html>
