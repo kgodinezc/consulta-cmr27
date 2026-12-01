@@ -97,9 +97,10 @@ export class Store {
   }
 
   #removeUnits(d) {
-    for (let u = 1; u <= (d.units || 0); u++) {
-      const id = `${d.num}:${u}`;
-      if (this.chunks.has(id)) {
+    // Las unidades pueden no ser consecutivas (p. ej. páginas sin texto), así que se buscan por prefijo.
+    const pre = `${d.num}:`;
+    for (const id of [...this.chunks.keys()]) {
+      if (id.startsWith(pre)) {
         this.mini.discard(id);
         this.chunks.delete(id);
       }
