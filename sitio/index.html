@@ -475,7 +475,7 @@ async function setCategory(key, cat) {
 async function addComment(key, text) {
   if (!SH.db || !text.trim()) return false;
   try { await SH.db.collection("comentarios").add({ fila: key, texto: text.trim().slice(0, 4000), autor: SH.me || null, fecha: new Date().toISOString() }); return true; }
-  catch (e) { sideNotice(writeErr(e)); return false; }
+  catch (e) { console.warn("comentar", e); return writeErr(e) + (e?.message && e.message !== e.code && !/^(network|not_granted|cancelled|sin_codigo)$/.test(e.code) ? " (" + e.message + ")" : ""); }
 }
 async function deleteComment(id) { try { await SH.db.collection("comentarios").doc(id).delete(); } catch (e) { sideNotice(writeErr(e)); } }
 async function saveSummary(key, text) {
@@ -483,7 +483,7 @@ async function saveSummary(key, text) {
   const cur = SH.ann.get(key) || {};
   try { await SH.db.collection("anotaciones").doc(key).set({ ...cur, resumen: text.slice(0, 1200), resumenPor: SH.me || null, resumenFecha: new Date().toISOString() }); } catch (e) { sideNotice(writeErr(e)); }
 }
-const writeErr = (e) => e?.code === "not_granted" ? "El código del equipo no es válido o cambió. Ingréselo de nuevo." : e?.code === "cancelled" ? "No se guardó: falta su nombre." : e?.code === "no_es_suyo" ? "Solo puede borrar sus propios comentarios." : e?.code === "network" ? "Sin conexión con el servidor del equipo." : "No se pudo guardar. Intente de nuevo.";
+const writeErr = (e) => e?.code === "not_granted" ? "El código del equipo no es válido o cambió. Ingréselo de nuevo." : e?.code === "cancelled" ? "No se guardó: falta su nombre." : e?.code === "no_es_suyo" ? "Solo puede borrar sus propios comentarios." : e?.code === "network" ? "Sin conexión con el servidor del equipo (Apps Script). Revise que la implementación esté publicada con acceso «Cualquier usuario» y autorizada." : e?.code === "sin_codigo" ? e.message : "No se pudo guardar. Intente de nuevo.";
 const fmtDate = (iso) => { try { return new Date(iso).toLocaleString("es-CR", { dateStyle: "medium", timeStyle: "short" }); } catch { return ""; } };
 
 // ---------- Carga ----------
@@ -734,8 +734,16 @@ function renderRowSide() {
   body.append(list);
   if (canW) {
     const ta = el("textarea", { id: "cmtBox", placeholder: "Escriba un comentario para el equipo…", style: "margin-top:10px;min-height:64px" });
-    const btn = el("button", { class: "btn small", style: "margin-top:6px", onclick: async () => { btn.disabled = true; if (await addComment(r.key, ta.value)) ta.value = ""; btn.disabled = false; } }, "Publicar comentario");
-    body.append(ta, btn);
+    const msg = el("p", { class: "note", role: "status", style: "margin:6px 0 0" });
+    const btn = el("button", { class: "btn small", style: "margin-top:6px", onclick: async () => {
+      if (!ta.value.trim()) { msg.style.color = "var(--warn)"; msg.textContent = "Escriba el comentario primero."; return; }
+      btn.disabled = true; btn.textContent = "Publicando…"; msg.textContent = "";
+      const res = await addComment(r.key, ta.value);
+      btn.disabled = false; btn.textContent = "Publicar comentario";
+      if (res === true) { ta.value = ""; msg.style.color = ""; msg.textContent = "Comentario publicado."; }
+      else { msg.style.color = "var(--warn)"; msg.textContent = res || "No se pudo guardar. Intente de nuevo."; }
+    } }, "Publicar comentario");
+    body.append(ta, btn, msg);
   }
   body.scrollTop = keepScroll;
 }

@@ -93,7 +93,10 @@ function atender_(e) {
   var req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, codigo: 'solicitud_invalida' }); }
   var props = PropertiesService.getScriptProperties();
-  if (!req || !props.getProperty('CODIGO') || String(req.codigo || '') !== props.getProperty('CODIGO')) {
+  if (!props.getProperty('CODIGO')) {
+    return json_({ ok: false, codigo: 'sin_codigo', mensaje: 'El servidor del equipo no tiene el código configurado. En la Hoja: menú CMR-27 › 1. Configurar, y luego publique una nueva versión de la implementación.' });
+  }
+  if (!req || String(req.codigo || '') !== props.getProperty('CODIGO')) {
     return json_({ ok: false, codigo: 'codigo_invalido' });
   }
   {
