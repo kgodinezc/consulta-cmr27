@@ -64,13 +64,14 @@
   }
 
   // ---------- Estado compartido con sondeo ----------
-  const subs = { anotaciones: new Set(), comentarios: new Set() };
+  const subs = { anotaciones: new Set(), comentarios: new Set(), posiciones: new Set() };
   let ultimo = null, timer = null;
   const snap = (rows, idField) => ({ docs: rows.map((o) => { const { [idField]: id, ...rest } = o; const v = Object.fromEntries(Object.entries(rest).map(([k, x]) => [k, x === "" ? null : x])); return { id, data: () => v }; }) });
   function publicar(j) {
     ultimo = j;
-    const a = snap(j.anotaciones || [], "clave"), c = snap(j.comentarios || [], "id");
-    subs.anotaciones.forEach((f) => f(a)); subs.comentarios.forEach((f) => f(c));
+    const a = snap(j.anotaciones || [], "clave"), c = snap(j.comentarios || [], "id"), po = snap(j.posiciones || [], "clave");
+    po.soportado = Array.isArray(j.posiciones); // un Apps Script anterior no envía posiciones
+    subs.anotaciones.forEach((f) => f(a)); subs.comentarios.forEach((f) => f(c)); subs.posiciones.forEach((f) => f(po));
   }
   async function refrescar() {
     clearTimeout(timer);
@@ -94,7 +95,7 @@
         },
         doc(id) {
           return {
-            set: (datos) => nombre === "anotaciones" ? escribir("anotacion", { clave: id, datos }) : Promise.reject(new Fallo("not_supported")),
+            set: (datos) => nombre === "anotaciones" ? escribir("anotacion", { clave: id, datos }) : nombre === "posiciones" ? escribir("posicion", { clave: id, datos }) : Promise.reject(new Fallo("not_supported")),
             delete: () => nombre === "comentarios" ? escribir("borrarComentario", { id }) : Promise.reject(new Fallo("not_supported")),
           };
         },

@@ -140,6 +140,11 @@ dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break
 .cmt .del{float:right;background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px}
 @media (max-width:1080px){.side{position:fixed;inset:auto 0 0 0;max-height:82vh;border-radius:12px 12px 0 0;z-index:20;box-shadow:0 -8px 30px rgb(0 0 0/.25);padding-bottom:env(safe-area-inset-bottom,0px)}}
 /* RPC */
+.card .chip{max-width:100%;white-space:normal;line-height:1.3;text-align:left}
+.card.pos{border-left:4px solid var(--accent)}
+.poshead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.posbody{white-space:pre-wrap;margin-top:10px;line-height:1.55}
+textarea.postext{width:100%;min-height:200px;margin-top:10px;resize:vertical;font:inherit;line-height:1.5}
 .rpc{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:760px){.rpc{grid-template-columns:minmax(0,1fr)}}
 .ailist{display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:12px}
@@ -206,7 +211,7 @@ dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break
   </div>
   <div class="wrap"><nav class="tabs" role="tablist">
     <button role="tab" id="tab-dash" aria-selected="true" data-view="dash">Dashboard</button>
-    <button role="tab" id="tab-rpc" aria-selected="false" data-view="rpc">RPC · CMR-27</button>
+    <button role="tab" id="tab-rpc" aria-selected="false" data-view="rpc">CMR27</button>
     <button role="tab" id="tab-ccp" aria-selected="false" data-view="ccp">CCP.II · otros grupos</button>
     <button role="tab" id="tab-ask" aria-selected="false" data-view="ask">Preguntar a Claude</button>
   </nav></div>
@@ -253,8 +258,8 @@ dl.facts dt{color:var(--muted)}dl.facts dd{margin:0;min-width:0;word-break:break
 
     <!-- RPC -->
     <section id="view-rpc" hidden>
-      <h2 class="sec">Reunión Preparatoria de Conferencia · orden del día CMR-27</h2>
-      <p class="lead">Puntos de la Resolución 813 (CMR-23) con sus resoluciones, los métodos de los proyectos de texto CPM de los grupos de trabajo UIT-R y el avance del Grupo de Trabajo CMR del CCP.II (PV → PP → DIAP → IAP).</p>
+      <h2 class="sec">CMR27 · orden del día</h2>
+      <p class="lead">Puntos de la Resolución 813 (CMR-23) con la posición técnica de SUTEL, sus resoluciones, los métodos de los proyectos de texto CPM de los grupos de trabajo UIT-R y el avance del Grupo de Trabajo CMR del CCP.II (PV → PP → DIAP → IAP).</p>
       <div class="rpc">
         <div class="ailist" id="aiList"></div>
         <div class="stack" id="aiDetail"></div>
@@ -432,7 +437,7 @@ function buildRows() {
 }
 
 // ---------- Datos compartidos (db): categorías, resúmenes y comentarios ----------
-const SH = { db: null, user: null, me: null, ann: new Map(), comments: new Map(), names: new Map(), canWrite: null, ready: false };
+const SH = { db: null, user: null, me: null, ann: new Map(), comments: new Map(), pos: new Map(), posOk: null, names: new Map(), canWrite: null, ready: false };
 async function initShared() {
   try {
     if (!window.claude?.use) return;
@@ -449,12 +454,16 @@ async function initShared() {
       for (const list of m.values()) list.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
       SH.comments = m; resolveNames(); refreshShared();
     }, () => {});
+    db.collection("posiciones").onSnapshot((snap) => {
+      SH.pos = new Map(snap.docs.map((d) => [d.id, d.data()])); SH.posOk = snap.soportado !== false; resolveNames(); renderPosicion(currentItem);
+    }, () => { SH.posOk = false; renderPosicion(currentItem); });
   } catch { refreshShared(); }
 }
 async function resolveNames() {
   if (!SH.user) return;
   const ids = new Set(); for (const l of SH.comments.values()) for (const c of l) if (c.autor) ids.add(c.autor);
   for (const a of SH.ann.values()) { if (a.por) ids.add(a.por); if (a.resumenPor) ids.add(a.resumenPor); }
+  for (const p of SH.pos.values()) if (p.por) ids.add(p.por);
   if (!ids.size) return;
   try { const ps = await SH.user.profiles([...ids]); for (const [id, p] of Object.entries(ps || {})) SH.names.set(id, p?.name || ""); refreshShared(); } catch {}
 }
@@ -909,6 +918,9 @@ function selectItem(id) {
     el("div", { class: "reschips" }, resChips.map(([n, main]) => S.rr.resolutions[n] ? el("button", { class: "chip" + (main ? " ai" : ""), title: S.rr.resolutions[n].title, onclick: () => openResolution(n) }, S.rr.resolutions[n].ref + (main ? "" : " · relacionada")) : null),
       el("button", { class: "chip", onclick: () => openResolution("813") }, "Resolución 813 completa")),
     el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { show("ask"); $("question").value = `Resume el estado del punto ${id} de la CMR-27: métodos del proyecto de texto CPM, posición y avance de CITEL (PV, PP, DIAP, IAP) y aportes de las administraciones, con citas.`; $("question").focus(); } }, "Preguntar a Claude sobre este punto"))));
+  // a2) Posición técnica de SUTEL (compartida en la Hoja del equipo)
+  box.append(el("div", { class: "card pos", id: "posCard", "data-item": id }));
+  renderPosicion(id);
   // b) Métodos
   const ms = methodsFor(id);
   const mc = el("div", { class: "card" }, el("h2", { class: "sec" }, "Métodos para satisfacer el punto"), el("p", { class: "lead", style: "margin-bottom:0" }, "Según los proyectos de texto CPM en los informes de presidentes de los grupos de trabajo UIT-R cargados."));
@@ -946,6 +958,42 @@ function selectItem(id) {
   if (!contribs.length) cl.append(el("div", { class: "note", style: "padding:8px 0" }, "Sin contribuciones identificadas para este punto."));
   pc.append(cl);
   box.append(pc);
+}
+// Posición técnica de SUTEL por punto. Mientras se edita, el borrador vive en POS_EDIT y las actualizaciones periódicas no tocan la tarjeta.
+const POS_EDIT = new Map();
+function renderPosicion(id) {
+  const card = $("posCard"); if (!card || card.dataset.item !== id) return;
+  if (POS_EDIT.has(id) && card.querySelector("textarea")) return;
+  const p = SH.pos.get(id), txt = (p?.texto || "").trim();
+  const canW = !!SH.db && SH.canWrite !== false && SH.posOk !== false;
+  const head = el("div", { class: "poshead" }, el("h2", { class: "sec", style: "margin:0" }, "Posición técnica de SUTEL"),
+    canW && !POS_EDIT.has(id) ? el("button", { class: "btn ghost small", onclick: () => { POS_EDIT.set(id, p?.texto || ""); renderPosicion(id); } }, txt ? "Editar" : "Escribir posición") : null);
+  card.replaceChildren(head);
+  if (POS_EDIT.has(id)) {
+    const ta = el("textarea", { class: "postext", placeholder: "Posición técnica de SUTEL sobre el punto " + id + "…", oninput: () => POS_EDIT.set(id, ta.value) });
+    ta.value = POS_EDIT.get(id);
+    const msg = el("p", { class: "note", role: "status", style: "margin:6px 0 0" });
+    const save = el("button", { class: "btn small", onclick: async () => {
+      save.disabled = true; save.textContent = "Guardando…"; msg.textContent = "";
+      const texto = ta.value.trim().slice(0, 20000);
+      try {
+        POS_EDIT.delete(id); // si la respuesta redibuja la tarjeta, que muestre el texto guardado
+        await SH.db.collection("posiciones").doc(id).set({ texto });
+        renderPosicion(id);
+      } catch (e) {
+        POS_EDIT.set(id, ta.value);
+        save.disabled = false; save.textContent = "Guardar"; msg.style.color = "var(--warn)";
+        msg.textContent = e?.code === "accion_desconocida" ? "El servidor del equipo aún no tiene esta función: pegue el Codigo.gs nuevo en Apps Script y publique una nueva versión." : writeErr(e);
+      }
+    } }, "Guardar");
+    const cancel = el("button", { class: "btn ghost small", onclick: () => { POS_EDIT.delete(id); renderPosicion(id); } }, "Cancelar");
+    card.append(ta, el("div", { class: "row", style: "gap:8px;margin-top:6px" }, save, cancel), msg);
+    return;
+  }
+  if (txt) {
+    card.append(linkifyRR(el("div", { class: "posbody" }, txt)));
+    if (p.por || p.fecha) card.append(el("div", { class: "note", style: "margin-top:8px" }, "Actualizada por " + nameOf(p.por) + (p.fecha ? " · " + fmtDate(p.fecha) : "") + " · El historial de versiones queda en la hoja «Posiciones» de la Hoja del equipo."));
+  } else card.append(el("p", { class: "note", style: "margin:8px 0 0" }, !SH.db ? "Disponible cuando el servidor del equipo esté configurado." : SH.posOk === false ? "Para guardar posiciones, actualice el Apps Script con el Codigo.gs nuevo y publique una nueva versión." : "Todavía no se ha registrado la posición de SUTEL para este punto."));
 }
 const revNum = (r) => { const m = (r.docNo || r.primary.name).match(/rev\.?\s*(\d+)|r(\d+)(?:_|$)/i); return m ? Number(m[1] || m[2]) : 0; };
 

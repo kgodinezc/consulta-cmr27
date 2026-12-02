@@ -11,7 +11,9 @@
 var HOJAS = {
   ANOT: { nombre: 'Anotaciones', cols: ['clave', 'categoria', 'por', 'actualizado', 'resumen', 'resumenPor', 'resumenFecha'] },
   COM: { nombre: 'Comentarios', cols: ['id', 'fila', 'texto', 'autor', 'fecha'] },
-  PER: { nombre: 'Personas', cols: ['id', 'nombre', 'ultimaVez'] }
+  PER: { nombre: 'Personas', cols: ['id', 'nombre', 'ultimaVez'] },
+  // Una fila por cada versión guardada (historial completo); vale la más reciente de cada punto.
+  POS: { nombre: 'Posiciones', cols: ['clave', 'texto', 'por', 'fecha'] }
 };
 var MODELO = 'claude-opus-5-5';
 var LIMITE_DIARIO_PREDETERMINADO = 400; // llamadas a Claude por día (todo el equipo)
@@ -104,6 +106,7 @@ function atender_(e) {
       case 'estado': return json_(estado_());
       case 'anotacion': return json_(conBloqueo_(function () { return guardarAnotacion_(req); }));
       case 'comentar': return json_(conBloqueo_(function () { return comentar_(req); }));
+      case 'posicion': return json_(conBloqueo_(function () { return guardarPosicion_(req); }));
       case 'borrarComentario': return json_(conBloqueo_(function () { return borrarComentario_(req); }));
       case 'claude': return json_(claude_(req, props));
       default: return json_({ ok: false, codigo: 'accion_desconocida' });
@@ -115,7 +118,10 @@ function atender_(e) {
 
 function estado_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return { ok: true, anotaciones: filas_(ss, HOJAS.ANOT), comentarios: filas_(ss, HOJAS.COM), personas: filas_(ss, HOJAS.PER) };
+  var ult = {};
+  filas_(ss, HOJAS.POS).forEach(function (r) { ult[r.clave] = r; }); // las filas se agregan en orden, la última gana
+  var posiciones = Object.keys(ult).map(function (k) { return ult[k]; });
+  return { ok: true, anotaciones: filas_(ss, HOJAS.ANOT), comentarios: filas_(ss, HOJAS.COM), personas: filas_(ss, HOJAS.PER), posiciones: posiciones };
 }
 
 function guardarAnotacion_(req) {
@@ -157,6 +163,15 @@ function borrarComentario_(req) {
   return estado_();
 }
 
+function guardarPosicion_(req) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var clave = texto_(req.clave, 40);
+  if (!/^[0-9]{1,2}(\.[0-9]{1,2})?$/.test(clave)) return { ok: false, codigo: 'clave_invalida' };
+  persona_(ss, req.yo, req.nombre);
+  var t = texto_((req.datos || {}).texto, 20000);
+  hoja_(ss, HOJAS.POS).appendRow(fila_(HOJAS.POS, { clave: clave, texto: t, por: texto_(req.yo, 64), fecha: new Date().toISOString() }));
+  return estado_();
+}
 function persona_(ss, id, nombre) {
   id = texto_(id, 64); nombre = texto_(nombre, 80).trim();
   if (!id || !nombre) return;
