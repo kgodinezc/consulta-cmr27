@@ -259,7 +259,7 @@ textarea.postext{width:100%;min-height:200px;margin-top:10px;resize:vertical;fon
     <!-- RPC -->
     <section id="view-rpc" hidden>
       <h2 class="sec">CMR27 · orden del día</h2>
-      <p class="lead">Puntos de la Resolución 813 (CMR-23) con la posición técnica de SUTEL, sus resoluciones, los métodos de los proyectos de texto CPM de los grupos de trabajo UIT-R y el avance del Grupo de Trabajo CMR del CCP.II (PV → PP → DIAP → IAP).</p>
+      <p class="lead">Puntos de la Resolución 813 (CMR-23) con sus resoluciones, los métodos de los proyectos de texto CPM de los grupos de trabajo UIT-R y el avance del Grupo de Trabajo CMR del CCP.II (PV → PP → DIAP → IAP). Al final de cada punto, la posición técnica de SUTEL.</p>
       <div class="rpc">
         <div class="ailist" id="aiList"></div>
         <div class="stack" id="aiDetail"></div>
@@ -918,9 +918,6 @@ function selectItem(id) {
     el("div", { class: "reschips" }, resChips.map(([n, main]) => S.rr.resolutions[n] ? el("button", { class: "chip" + (main ? " ai" : ""), title: S.rr.resolutions[n].title, onclick: () => openResolution(n) }, S.rr.resolutions[n].ref + (main ? "" : " · relacionada")) : null),
       el("button", { class: "chip", onclick: () => openResolution("813") }, "Resolución 813 completa")),
     el("div", { class: "row" }, el("button", { class: "btn ghost small", onclick: () => { show("ask"); $("question").value = `Resume el estado del punto ${id} de la CMR-27: métodos del proyecto de texto CPM, posición y avance de CITEL (PV, PP, DIAP, IAP) y aportes de las administraciones, con citas.`; $("question").focus(); } }, "Preguntar a Claude sobre este punto"))));
-  // a2) Posición técnica de SUTEL (compartida en la Hoja del equipo)
-  box.append(el("div", { class: "card pos", id: "posCard", "data-item": id }));
-  renderPosicion(id);
   // b) Métodos
   const ms = methodsFor(id);
   const mc = el("div", { class: "card" }, el("h2", { class: "sec" }, "Métodos para satisfacer el punto"), el("p", { class: "lead", style: "margin-bottom:0" }, "Según los proyectos de texto CPM en los informes de presidentes de los grupos de trabajo UIT-R cargados."));
@@ -958,6 +955,9 @@ function selectItem(id) {
   if (!contribs.length) cl.append(el("div", { class: "note", style: "padding:8px 0" }, "Sin contribuciones identificadas para este punto."));
   pc.append(cl);
   box.append(pc);
+  // d) Posición técnica de SUTEL, al final: se redacta después de revisar toda la información anterior.
+  box.append(el("div", { class: "card pos", id: "posCard", "data-item": id }));
+  renderPosicion(id);
 }
 // Posición técnica de SUTEL por punto. Mientras se edita, el borrador vive en POS_EDIT y las actualizaciones periódicas no tocan la tarjeta.
 const POS_EDIT = new Map();
@@ -965,7 +965,7 @@ function renderPosicion(id) {
   const card = $("posCard"); if (!card || card.dataset.item !== id) return;
   if (POS_EDIT.has(id) && card.querySelector("textarea")) return;
   const p = SH.pos.get(id), txt = (p?.texto || "").trim();
-  const canW = !!SH.db && SH.canWrite !== false && SH.posOk !== false;
+  const canW = !!SH.db && SH.canWrite !== false;
   const head = el("div", { class: "poshead" }, el("h2", { class: "sec", style: "margin:0" }, "Posición técnica de SUTEL"),
     canW && !POS_EDIT.has(id) ? el("button", { class: "btn ghost small", onclick: () => { POS_EDIT.set(id, p?.texto || ""); renderPosicion(id); } }, txt ? "Editar" : "Escribir posición") : null);
   card.replaceChildren(head);
@@ -993,7 +993,7 @@ function renderPosicion(id) {
   if (txt) {
     card.append(linkifyRR(el("div", { class: "posbody" }, txt)));
     if (p.por || p.fecha) card.append(el("div", { class: "note", style: "margin-top:8px" }, "Actualizada por " + nameOf(p.por) + (p.fecha ? " · " + fmtDate(p.fecha) : "") + " · El historial de versiones queda en la hoja «Posiciones» de la Hoja del equipo."));
-  } else card.append(el("p", { class: "note", style: "margin:8px 0 0" }, !SH.db ? "Disponible cuando el servidor del equipo esté configurado." : SH.posOk === false ? "Para guardar posiciones, actualice el Apps Script con el Codigo.gs nuevo y publique una nueva versión." : "Todavía no se ha registrado la posición de SUTEL para este punto."));
+  } else card.append(el("p", { class: "note", style: "margin:8px 0 0" }, !SH.db ? "Disponible cuando el servidor del equipo esté configurado." : "Todavía no se ha registrado la posición de SUTEL para este punto."));
 }
 const revNum = (r) => { const m = (r.docNo || r.primary.name).match(/rev\.?\s*(\d+)|r(\d+)(?:_|$)/i); return m ? Number(m[1] || m[2]) : 0; };
 

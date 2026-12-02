@@ -80,7 +80,7 @@ function doGet(e) {
       var ss = SpreadsheetApp.getActiveSpreadsheet();
       var p = PropertiesService.getScriptProperties();
       Object.keys(HOJAS).forEach(function (k) { hoja_(ss, HOJAS[k]); });
-      return json_({ ok: true, hoja: ss ? ss.getName() : null, codigoConfigurado: !!p.getProperty('CODIGO'), claveClaude: !!p.getProperty('ANTHROPIC_API_KEY') });
+      return json_({ ok: true, version: 2, posiciones: true, hoja: ss ? ss.getName() : null, codigoConfigurado: !!p.getProperty('CODIGO'), claveClaude: !!p.getProperty('ANTHROPIC_API_KEY') });
     } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
   }
   return json_({ ok: true, servicio: 'consulta-cmr27' });
