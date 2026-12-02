@@ -687,11 +687,14 @@ function sideNotice(msg) { const b = $("sBody"); const n = el("p", { class: "not
 function openRow(key, tab = "ficha") { sideState = { mode: "row", key, tab, docN: null, unit: 1 }; openSide(); renderRowSide(); renderPanel(); renderWG(); }
 $("stFicha").onclick = () => { if (sideState) { sideState.tab = "ficha"; renderRowSide(); } };
 $("stTexto").onclick = () => { if (sideState) { sideState.tab = "texto"; renderRowSide(); } };
+const CMT_DRAFT = new Map();
 function renderRowSide() {
   const r = S.rowByKey.get(sideState.key); if (!r) return;
   $("sTabs").hidden = false;
   $("stFicha").setAttribute("aria-selected", String(sideState.tab === "ficha")); $("stTexto").setAttribute("aria-selected", String(sideState.tab === "texto"));
   $("sTitle").textContent = r.docNo || r.primary.name; $("sPath").textContent = r.title;
+  const prev = document.getElementById("cmtBox");
+  const hadFocus = !!prev && document.activeElement === prev, selS = prev?.selectionStart, selE = prev?.selectionEnd;
   const body = $("sBody"); const keepScroll = body.scrollTop; body.replaceChildren();
   if (sideState.tab === "texto") {
     const d = (sideState.docN && S.docs.get(sideState.docN)) || r.primary; sideState.docN = d.n;
@@ -733,15 +736,20 @@ function renderRowSide() {
     el("span", { class: "who" }, nameOf(c.autor)), el("span", { class: "when" }, fmtDate(c.fecha)), el("p", {}, String(c.texto || ""))));
   body.append(list);
   if (canW) {
-    const ta = el("textarea", { id: "cmtBox", placeholder: "Escriba un comentario para el equipo…", style: "margin-top:10px;min-height:64px" });
+    // El panel se vuelve a dibujar con cada actualización compartida (cada 30 s): el borrador se guarda aparte y se restaura.
+    const ta = el("textarea", { id: "cmtBox", placeholder: "Escriba un comentario para el equipo…", style: "margin-top:10px;min-height:64px", oninput: () => { CMT_DRAFT.set(r.key, ta.value); } });
+    ta.value = CMT_DRAFT.get(r.key) || "";
+    if (hadFocus) queueMicrotask(() => { ta.focus({ preventScroll: true }); try { ta.setSelectionRange(selS, selE); } catch {} body.scrollTop = keepScroll; });
     const msg = el("p", { class: "note", role: "status", style: "margin:6px 0 0" });
     const btn = el("button", { class: "btn small", style: "margin-top:6px", onclick: async () => {
       if (!ta.value.trim()) { msg.style.color = "var(--warn)"; msg.textContent = "Escriba el comentario primero."; return; }
       btn.disabled = true; btn.textContent = "Publicando…"; msg.textContent = "";
-      const res = await addComment(r.key, ta.value);
+      const text = ta.value; CMT_DRAFT.delete(r.key); // si el panel se redibuja al guardar, no debe reaparecer el texto ya publicado
+      const res = await addComment(r.key, text);
       btn.disabled = false; btn.textContent = "Publicar comentario";
-      if (res === true) { ta.value = ""; msg.style.color = ""; msg.textContent = "Comentario publicado."; }
-      else { msg.style.color = "var(--warn)"; msg.textContent = res || "No se pudo guardar. Intente de nuevo."; }
+      const live = document.getElementById("cmtBox") || ta, liveMsg = live.parentNode?.querySelector('p[role="status"]') || msg;
+      if (res === true) { live.value = ""; liveMsg.style.color = ""; liveMsg.textContent = "Comentario publicado."; }
+      else { CMT_DRAFT.set(r.key, text); live.value = text; liveMsg.style.color = "var(--warn)"; liveMsg.textContent = res || "No se pudo guardar. Intente de nuevo."; }
     } }, "Publicar comentario");
     body.append(ta, btn, msg);
   }
