@@ -427,7 +427,7 @@ function buildRows() {
       meeting: pc.meeting || pick("meeting") || null, delegations: pick("delegations") || [],
       temario: pick("temario") || [], temarioRaw: ((t) => t + ")".repeat(Math.max(0, (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length)))(pick("temarioRaw") || ""), sgt: pick("sgt") || "",
       wrc: pick("wrcItems") || [], stage: pick("stage") || "", topic: pick("topic") || "",
-      summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", summaryIA: g.docs.some((d) => d.c?.summaryIA), metodo: pick("metodo") || "", wg: pick("wg") || "",
+      summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", summaryIA: g.docs.some((d) => d.c?.summaryIA), summaryExtraido: g.docs.some((d) => d.c?.summaryExtraido), metodo: pick("metodo") || "", wg: pick("wg") || "",
       informative: !!pick("informative"),
       folder: p.rel.split("/").slice(2, -1).join(" / "),
     });
@@ -727,7 +727,7 @@ function renderRowSide() {
   if (r.metodo && !ann.resumen) body.append(el("div", { class: "tags", style: "margin-top:6px" }, el("span", { class: "chip ai" }, "Apoya: " + r.metodo + (r.wrc.length ? " · punto " + r.wrc.join(", ") : ""))));
   body.append(el("p", { style: "margin:6px 0 4px;font-size:14px" }, sumText || "Este documento todavía no tiene resumen."));
   if (ann.resumen) body.append(el("div", { class: "note" }, "Resumen generado con Claude por " + nameOf(ann.resumenPor) + (ann.resumenFecha ? ", " + fmtDate(ann.resumenFecha) : "")));
-  else if (r.summary) body.append(el("div", { class: "note" }, r.summaryIA ? "Resumen analítico generado con Claude a partir del texto del documento y de los métodos CPM del punto." : "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
+  else if (r.summary) body.append(el("div", { class: "note" }, r.summaryIA ? "Resumen analítico generado con Claude a partir del texto del documento y de los métodos CPM del punto." : r.summaryExtraido ? "Extraído automáticamente del texto: postura o propuesta, métodos mencionados, cambios al RR y apoyos. Puede rehacerlo con Claude." : "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
   if (sample && SH.db) body.append(el("button", { class: "btn ghost small", style: "margin-top:8px", id: "sumBtn", onclick: () => summarizeRow(r) }, sumText ? "Rehacer resumen con Claude" : "Resumir con Claude"));
   body.append(el("div", { class: "label", style: "margin-top:18px" }, "Categoría"));
   const cat = ann.categoria || "";

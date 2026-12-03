@@ -43,6 +43,7 @@ cp "$FUENTES/rr1.json" "$OUT/data/rr1.json"
 # Resúmenes analíticos con Claude: solo documentos nuevos o modificados (caché en el proyecto).
 CLAVE_CLAUDE="${CLAVE_CLAUDE:-/mnt/project-files/consulta-cmr27/privado/claude-api.txt}"
 cp "$TOOLS/resumir.mjs" "$WORK"/
+cp "$TOOLS/extraer-resumen.mjs" "$WORK"/
 if [[ -s "$CLAVE_CLAUDE" ]]; then
   (cd "$WORK" && CLAUDE_API_KEY="$(tr -d '[:space:]' < "$CLAVE_CLAUDE")" node resumir.mjs "$OUT" "$CACHE/resumenes.json" --enviar)
 else

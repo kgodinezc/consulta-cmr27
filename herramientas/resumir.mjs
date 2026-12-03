@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
+import { extraerResumen } from "./extraer-resumen.mjs";
 
 const [outDir, cacheFile, ...flags] = process.argv.slice(2);
 if (!outDir || !cacheFile) { console.error("Uso: node resumir.mjs <salida> <cache.json> [--enviar] [--limite N]"); process.exit(1); }
@@ -75,6 +76,27 @@ const SCHEMA = {
   required: ["resumen", "metodo"],
   additionalProperties: false,
 };
+
+// Anexos (…p1, …p2) de cada documento: su texto completa el de la portada.
+const grupoDe = new Map([...rows].map(([k, g]) => [k, g[0].c?.group || g[0].name]));
+const anexos = new Map();
+for (const [k, g] of grupoDe) {
+  const m = g.match(/^(.*?)(p\d+)(?:r\d+)?$/i);
+  if (!m) continue;
+  const base = [...grupoDe].find(([k2, g2]) => g2 === m[1] && k2.split("~")[0] === k.split("~")[0]);
+  if (base) { if (!anexos.has(base[0])) anexos.set(base[0], []); anexos.get(base[0]).push(k); }
+}
+const textoFila = (key) => { const g = [...rows.get(key)].sort((a, b) => (a.c?.lang === "ES" ? -1 : 0) - (b.c?.lang === "ES" ? -1 : 0) || (b.ext === ".docx") - (a.ext === ".docx")); return fullText(g[0].n); };
+const extraidos = new Map();
+for (const [key, group] of rows) {
+  const pick = (k) => group.map((d) => d.c?.[k]).find((v) => v && (!Array.isArray(v) || v.length));
+  const texto = [textoFila(key), ...(anexos.get(key) || []).map(textoFila)].join("\n\n");
+  if (!texto.trim()) continue;
+  const items = pick("wrcItems") || [];
+  const nombres = items.flatMap((id) => methods.filter((m) => m.item === id).flatMap((m) => m.methods.map((x) => x.name)));
+  const r = extraerResumen(texto, { coverSummary: group.map((d) => d.c?.coverSummary ?? d.c?.summary).find(Boolean), delegations: pick("delegations") || [], wrcItems: items, title: pick("ctitle") || "" }, nombres);
+  if (r.resumen) extraidos.set(key, r);
+}
 
 const pendientes = [];
 const aplicar = new Map(); // key -> {resumen, metodo}
@@ -146,12 +168,18 @@ if (ENVIAR && pendientes.length) {
   console.error(`Resúmenes nuevos: ${ok} · fallidos: ${fallos} (se reintentan en la próxima corrida)`);
 }
 
-// Aplicar a docs.json: todas las versiones de la fila reciben el resumen analítico.
-let n = 0;
+// Aplicar a docs.json: todas las versiones de la fila reciben el resumen (de Claude si existe; si no, el extraído).
+let nIA = 0, nEx = 0;
 for (const [key, group] of rows) {
-  const s = aplicar.get(key); if (!s?.resumen) continue;
-  for (const d of group) { d.c = d.c || {}; d.c.coverSummary = d.c.coverSummary ?? d.c.summary ?? null; d.c.summary = s.resumen; d.c.summaryIA = true; if (s.metodo) d.c.metodo = s.metodo; }
-  n++;
+  const ia = aplicar.get(key)?.resumen ? aplicar.get(key) : null;
+  const s = ia || extraidos.get(key); if (!s?.resumen) continue;
+  for (const d of group) {
+    d.c = d.c || {};
+    d.c.coverSummary = d.c.coverSummary ?? d.c.summary ?? null;
+    d.c.summary = s.resumen; d.c.summaryIA = !!ia; d.c.summaryExtraido = !ia;
+    if (s.metodo) d.c.metodo = s.metodo; else delete d.c.metodo;
+  }
+  ia ? nIA++ : nEx++;
 }
 await fs.writeFile(path.join(dataDir, "docs.json"), JSON.stringify(docs));
-console.error(`Resúmenes analíticos aplicados a ${n} filas.`);
+console.error(`Resúmenes aplicados: ${nIA} de Claude, ${nEx} extraídos del texto (sin costo).`);
