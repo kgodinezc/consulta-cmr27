@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
-import { extraerResumen } from "./extraer-resumen.mjs";
+import { extraerResumen, gruposApoyo, paisesDe, siglasDe } from "./extraer-resumen.mjs";
 
 const [outDir, cacheFile, ...flags] = process.argv.slice(2);
 if (!outDir || !cacheFile) { console.error("Uso: node resumir.mjs <salida> <cache.json> [--enviar] [--limite N]"); process.exit(1); }
@@ -97,6 +97,38 @@ for (const [key, group] of rows) {
   const r = extraerResumen(texto, { coverSummary: group.map((d) => d.c?.coverSummary ?? d.c?.summary).find(Boolean), delegations: pick("delegations") || [], wrcItems: items, title: pick("ctitle") || "" }, nombres);
   if (r.resumen) extraidos.set(key, r);
 }
+
+// Países y grupos de apoyo de PV, PP, DIAP e IAP. Los anexos (…p1) heredan la tabla de su portada.
+const baseDe = new Map(); for (const [b, ks] of anexos) for (const k of ks) baseDe.set(k, b);
+// Anexos con tema o corrigendum en el nombre (1200_a_p1, 207-b-p1, 1300r1p1_a): buscar la portada de la misma reunión.
+for (const [k, g] of grupoDe) {
+  if (baseDe.has(k) || !/p\d/i.test(g.replace(/^.*-\d{2}-/, ""))) continue;
+  const m = k.split("~")[0], sin = g.replace(/[-_]?p\d+(?:r\d+)?/i, "").replace(/[-_]+$/, "");
+  const cands = [sin, sin.replace(/[-_][a-e]$/i, ""), sin.replace(/_[a-e]$/i, "").replace(/(\d+)(r\d+)?$/, "$1$2")];
+  const b = cands.map((c) => [...grupoDe].find(([k2, g2]) => g2 === c && k2.split("~")[0] === m)).find(Boolean);
+  if (b) baseDe.set(k, b[0]);
+}
+const gruposFila = new Map();
+for (const [key, group] of rows) {
+  const stage = group.map((d) => d.c?.stage).find(Boolean);
+  if (!stage || baseDe.has(key)) continue;
+  const g = gruposApoyo(textoFila(key), String(group[0].c?.group || "").replace(/^.*-(\d+)[^-]*$/, "$1"));
+  if (g.length) gruposFila.set(key, g);
+}
+let nGr = 0, nPa = 0;
+for (const [key, group] of rows) {
+  const stage = group.map((d) => d.c?.stage).find(Boolean);
+  for (const d of group) if (d.c) { delete d.c.grupos; delete d.c.paises; }
+  if (!stage) continue;
+  const grupos = gruposFila.get(key) || gruposFila.get(baseDe.get(key)) || [];
+  let paises = [...new Set(grupos.flatMap((g) => g.apoyo.map((s) => s.replace(/[[\]]/g, ""))))];
+  if (!paises.length) paises = paisesDe(textoFila(key) + (baseDe.has(key) ? "\n" + textoFila(baseDe.get(key)) : ""));
+  if (!paises.length) paises = paisesDe((group.map((d) => d.c?.delegations).find((v) => v?.length) || []).join(", "));
+  paises.sort();
+  for (const d of group) { d.c = d.c || {}; if (grupos.length) d.c.grupos = grupos; if (paises.length) d.c.paises = paises; }
+  if (grupos.length) nGr++; if (paises.length) nPa++;
+}
+console.error(`PV/PP/DIAP/IAP: ${nPa} con países, ${nGr} con grupos de apoyo.`);
 
 const pendientes = [];
 const aplicar = new Map(); // key -> {resumen, metodo}

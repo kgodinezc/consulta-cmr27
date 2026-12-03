@@ -7,7 +7,7 @@ const GENERICO = /(respalda|apoya|support[s]?|contribuye a) (la labor|el trabajo
 export const esGenerico = (s) => !s || s.trim().length < 25 || GENERICO.test(s);
 
 const POSTURA = /^\|?\s*(?:PUNTOS? DE VISTA PRELIMINAR(?:ES)?|OPINI[ÓO]N(?:ES)? PRELIMINAR(?:ES)?|POSTURAS? PRELIMINAR(?:ES)?|PROPUESTAS? PRELIMINAR(?:ES)?|PRELIMINARY VIEWS?|PRELIMINARY PROPOSALS?|PROPOSALS?|PROPUESTAS?|[A-Z]{2,10} POSITION|POSICI[ÓO]N(?: DE [A-ZÁÉÍÓÚ ]+)?|PUNTO DE VISTA DE [A-ZÁÉÍÓÚ ]+)\s*:?\s*\|?\s*$/i;
-const RUIDO = /@|Coordinador|Coordinator|Relator|Rapporteur|Vicecoordinador|^\|?\s*\|?\s*$|^#Doc|Traducción no oficial/i;
+const RUIDO = /(?:Support|Apoyo|SUPPORT\/APOYO)\s*\|?\s*(?:Total|TOTAL|Opposition|Oposici)|@|Coordinador|Coordinator|Relator|Rapporteur|Vicecoordinador|^\|?\s*\|?\s*$|^#Doc|Traducción no oficial/i;
 
 function oraciones(t, max) {
   const limpio = t.replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ").trim();
@@ -182,4 +182,87 @@ export function extraerResumen(text, meta = {}, metodosCpm = []) {
   let resumen = partes.filter(Boolean).join(" ").split(/(?<=[.;])\s+/).filter((o) => { const k = o.trim().slice(0, 80); if (vistas.has(k)) return false; vistas.add(k); return true; }).join(" ").replace(/\s+/g, " ").trim();
   if (resumen.length > 700) resumen = oraciones(resumen, 700);
   return { resumen, metodo };
+}
+
+// ---------- Países y grupos de apoyo (PV, PP, DIAP, IAP) ----------
+// Siglas CITEL/UIT de los Estados Miembros de la CITEL.
+export const SIGLAS = {
+  ATG: "Antigua y Barbuda", ARG: "Argentina", BAH: "Bahamas", BRB: "Barbados", BLZ: "Belice", BOL: "Bolivia", B: "Brasil",
+  CAN: "Canadá", CHL: "Chile", CLM: "Colombia", CTR: "Costa Rica", CUB: "Cuba", DMA: "Dominica", EQA: "Ecuador",
+  SLV: "El Salvador", USA: "Estados Unidos", GRD: "Granada", GTM: "Guatemala", GUY: "Guyana", HTI: "Haití", HND: "Honduras",
+  JMC: "Jamaica", MEX: "México", NCG: "Nicaragua", PNR: "Panamá", PRG: "Paraguay", PRU: "Perú", DOM: "República Dominicana",
+  KNA: "San Cristóbal y Nieves", LCA: "Santa Lucía", VCT: "San Vicente y las Granadinas", SUR: "Surinam",
+  TRD: "Trinidad y Tobago", URG: "Uruguay", VEN: "Venezuela",
+};
+const ALIAS = { GRA: "GRD", COL: "CLM", BRA: "B", URY: "URG", JAM: "JMC", PAN: "PNR", PER: "PRU", ECU: "EQA", PRY: "PRG", GTM: "GTM", DMN: "DMA" };
+const L = "(?<!\\p{L})", R = "(?!\\p{L})";
+const NOMBRES = [
+  ["ATG", "antigua"], ["ARG", "argentin\\p{L}*"], ["BAH", "bahamas"], ["BRB", "barbados"], ["BLZ", "beli[cz]e"], ["BOL", "bolivia"],
+  ["B", "bra[sz]il"], ["CAN", "canad[aá]"], ["CHL", "chile"], ["CLM", "colombia"], ["CTR", "costa rica"], ["CUB", "cuba"],
+  ["DOM", "rep[uú]blica dominicana|dominican republic"], ["DMA", "dominica"], ["EQA", "ecuador"], ["SLV", "el salvador"],
+  ["USA", "estados unidos|united states|ee\\.?\\s?uu\\.?"], ["GRD", "grenada|granada"], ["GTM", "guatemala"], ["GUY", "guyana"],
+  ["HTI", "hait[ií]"], ["HND", "honduras"], ["JMC", "jamaica"], ["MEX", "m[eé]xico"], ["NCG", "nicaragua"], ["PNR", "panam[aá]"],
+  ["PRG", "paraguay"], ["PRU", "per[uú]"], ["KNA", "saint kitts|san crist[oó]bal"], ["LCA", "saint lucia|santa luc[ií]a"],
+  ["VCT", "saint vincent|san vicente"], ["SUR", "surinam[e]?"], ["TRD", "trinidad"], ["URG", "uruguay"], ["VEN", "venezuela"],
+].map(([s, re]) => [s, new RegExp(L + "(?:" + re + ")" + R, "iu")]);
+const ordenSiglas = (a) => [...new Set(a)].sort((x, y) => x.replace(/[[\]]/g, "").localeCompare(y.replace(/[[\]]/g, "")));
+
+// "CAN, DMA, USA[TRD]" → ["CAN","DMA","USA","[TRD]"] (entre corchetes: apoyo por confirmar)
+export function siglasDe(celda) {
+  const out = [];
+  for (const m of String(celda || "").matchAll(/(\[?)\s*([A-Z]{1,3})\s*(\]?)/g)) {
+    const s = ALIAS[m[2]] || m[2];
+    if (!SIGLAS[s]) continue;
+    out.push(m[1] || m[3] ? "[" + s + "]" : s);
+  }
+  return [...new Set(out)];
+}
+
+// Tablas "#Doc | Punto | No. | PP | Apoyo | Total | Oposición | Total": un grupo por propuesta (#Doc) y por conjunto de apoyos.
+export function gruposApoyo(text, idBase = "") {
+  const grupos = new Map();
+  let cols = null, iA = -1, iO = -1, iN = -1, iC = -1, ultimo = "";
+  for (const raw of String(text || "").split("\n")) {
+    const l = raw.trim();
+    if (/#Doc/i.test(l) && /\|/.test(l)) {
+      cols = l.split("|").map((x) => x.trim().toLowerCase());
+      iA = cols.findIndex((x) => /apoyo|support/.test(x)); iO = cols.findIndex((x) => /oposici|opposition/.test(x));
+      iN = cols.findIndex((x) => /^(no|nro|n[º°o])\.?$/.test(x)); iC = cols.findIndex((x) => /^(pp|diap|iap|pv)\b|propuesta|proposal/.test(x));
+      if (iA < 0 || iN < 0) cols = null;
+      continue;
+    }
+    if (!cols) continue;
+    if (!l.includes("|")) { if (/^_{5,}|^ANEXO|^ANNEX/i.test(l)) cols = null; else if (/^\d{1,4}(?:\.\d{1,2})?[A-Za-z]?$/.test(l)) ultimo = l; continue; }
+    const c = l.split("|").map((x) => x.trim());
+    const off = Math.min(0, c.length - cols.length);
+    const get = (i) => (i < 0 ? "" : c[i + off] || "");
+    if (!/^\d{1,3}$/.test(get(iN))) continue;
+    const id = (off < 0 ? "" : c[0]) || ultimo || idBase;
+    ultimo = id;
+    const apoyo = ordenSiglas(siglasDe(get(iA))), oposicion = iO >= 0 ? ordenSiglas(siglasDe(get(iO))) : [];
+    if (!apoyo.length && !oposicion.length) continue;
+    const k = id + "|" + apoyo.join(",") + "|" + oposicion.join(",");
+    if (!grupos.has(k)) grupos.set(k, { id, apoyo, oposicion, cambios: [] });
+    const cambio = get(iC).replace(/\s+/g, " ").slice(0, 90);
+    const g = grupos.get(k);
+    if (cambio && g.cambios.length < 12 && !g.cambios.includes(cambio)) g.cambios.push(cambio);
+  }
+  return [...grupos.values()];
+}
+
+// Países que aparecen en un PV: líneas «Fuente: CAN 6468; DMA 6482r1» y administraciones nombradas en los puntos de vista.
+export function paisesDe(text) {
+  const out = new Set();
+  const lines = String(text || "").split("\n");
+  let i0 = lines.findIndex((l) => POSTURA.test(l.trim()));
+  if (i0 < 0) i0 = Math.max(0, lines.findIndex((l) => /^\|?\s*(Antecedentes|Background)/i.test(l.trim())));
+  for (const l of lines) {
+    const f = l.match(/^\|?\s*(?:Fuentes?|Sources?)\s*:\s*(.*)$/i);
+    if (f) for (const m of f[1].matchAll(/\b([A-Z]{1,3})\s*\d{3,4}/g)) { const s = ALIAS[m[1]] || m[1]; if (SIGLAS[s]) out.add(s); }
+  }
+  for (const l of lines.slice(i0)) {
+    if (RUIDO.test(l) || /^\|?\s*(?:Fuentes?|Sources?)\s*:/i.test(l.trim())) continue;
+    for (const [s, re] of NOMBRES) if (re.test(l)) out.add(s);
+  }
+  return ordenSiglas(out);
 }

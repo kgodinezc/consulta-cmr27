@@ -81,6 +81,7 @@ button.chip{cursor:pointer}
 .chip.cat-revisar{background:var(--rev-soft);color:var(--rev)}
 .chip.cat-cuestionario{background:var(--q-soft);color:var(--q)}
 .stage{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;border-radius:4px;color:#fff}
+.grupos{margin-top:4px;font-size:12.5px;line-height:1.45}.grupo{margin:2px 0}.grupo .gid{font:600 11px/1 var(--mono);padding:2px 5px;border:1px solid var(--line,#8884);border-radius:4px}.grupo .cambios{color:var(--muted,#888);font-size:12px;margin:2px 0 6px}
 .stage.PV{background:var(--s-pv)}.stage.PP{background:var(--s-pp)}.stage.DIAP{background:var(--s-diap)}.stage.IAP{background:var(--s-iap)}
 :root[data-theme="dark"] .stage, :root:not([data-theme="light"]) .stage{color:#0b1520}
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .stage{color:#fff}}
@@ -407,6 +408,51 @@ function highlight(text, terms) {
 }
 
 // ---------- Filas CCP.II (una por documento, idiomas juntos) ----------
+// Numeración del GT-CMR: el número (113, 305, 1200-B…) se mantiene de reunión en reunión; r = revisión, p = anexo, c = corrigendum.
+function serieDe(name) {
+  const m = name.match(/^GT-CMR27-\d{4}-(\d+)-(\d+)(.*?)_+[a-z]{1,2}\s*\.\w+$/i);
+  if (!m) return { serie: "", rev: 0, corr: 0, anexo: false };
+  const rest = m[3], sin = rest.replace(/r\d+|p\d+|c\d+/gi, "");
+  const tema = ((sin.match(/[a-e]/i) || [""])[0]).toUpperCase();
+  return { serie: m[2] + (tema ? "-" + tema : ""), rev: Number((rest.match(/r(\d+)/i) || [0, 0])[1]), corr: Number((rest.match(/c(\d+)/i) || [0, 0])[1]), anexo: /p\d/i.test(rest) };
+}
+const masReciente = (a, b) => (b.meeting || 0) - (a.meeting || 0) || b.rev - a.rev || b.corr - a.corr;
+// Revisión vigente de cada número del GT-CMR (portada, no anexo).
+function vigenteDe(r) {
+  if (!r.serie) return null;
+  return S.rows.filter((x) => x.serie === r.serie && !x.anexo && x.wrc.join() === r.wrc.join()).sort(masReciente)[0] || null;
+}
+// Agrupa por propuesta (#Doc): el apoyo principal y, aparte, los cambios con apoyo ampliado o distinto.
+function gruposPorId(grupos) {
+  const ids = new Map();
+  for (const g of grupos) { if (!ids.has(g.id)) ids.set(g.id, []); ids.get(g.id).push(g); }
+  const out = [];
+  for (const [id, gs] of ids) {
+    const main = [...gs].sort((a, b) => b.cambios.length - a.cambios.length)[0];
+    const extra = [], aparte = [];
+    for (const g of gs) {
+      if (g === main) continue;
+      const mas = g.apoyo.filter((x) => !main.apoyo.includes(x));
+      if (main.apoyo.every((x) => g.apoyo.includes(x)) && !g.oposicion.length) extra.push({ mas, cambios: g.cambios });
+      else aparte.push(g);
+    }
+    out.push({ id, main, extra });
+    aparte.forEach((g) => out.push({ id, main: g, extra: [] }));
+  }
+  return out;
+}
+function gruposView(r, compact) {
+  const box = el("div", { class: "grupos" });
+  if (r.grupos.length) {
+    for (const { id, main: g, extra } of gruposPorId(r.grupos)) box.append(el("div", { class: "grupo" },
+      el("span", { class: "gid" }, id), " ",
+      el("b", {}, "Apoyo: "), g.apoyo.join(", ") || "—",
+      g.oposicion.length ? [el("b", { style: "margin-left:8px" }, "Oposición: "), g.oposicion.join(", ")] : null,
+      !compact && g.cambios.length ? el("div", { class: "cambios" }, g.cambios.join(" · ")) : null,
+      extra.map((x) => el("div", { class: "cambios" }, (x.mas.length ? "También " + x.mas.join(", ") + " en: " : "Mismo apoyo en: ") + x.cambios.join(" · ")))));
+  } else if (r.paises.length) box.append(el("div", { class: "grupo" }, el("b", {}, "Países: "), r.paises.join(", ")));
+  return box;
+}
 function buildRows() {
   const groups = new Map();
   for (const d of S.docs.values()) {
@@ -428,7 +474,7 @@ function buildRows() {
       temario: pick("temario") || [], temarioRaw: ((t) => t + ")".repeat(Math.max(0, (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length)))(pick("temarioRaw") || ""), sgt: pick("sgt") || "",
       wrc: pick("wrcItems") || [], stage: pick("stage") || "", topic: pick("topic") || "",
       summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", summaryIA: g.docs.some((d) => d.c?.summaryIA), summaryExtraido: g.docs.some((d) => d.c?.summaryExtraido), metodo: pick("metodo") || "", wg: pick("wg") || "",
-      informative: !!pick("informative"),
+      informative: !!pick("informative"), grupos: pick("grupos") || [], paises: pick("paises") || [], ...serieDe(p.name),
       folder: p.rel.split("/").slice(2, -1).join(" / "),
     });
   }
@@ -714,11 +760,14 @@ function renderRowSide() {
   }
   $("sNav").hidden = true;
   const ann = SH.ann.get(r.key) || {};
+  const vigente = r.stage ? vigenteDe(r) : null;
   body.append(el("dl", { class: "facts" },
     el("dt", {}, "Reunión"), el("dd", {}, r.primary.sub || (r.meeting ? "Reunión " + r.meeting : "—")),
     el("dt", {}, "Presentado por"), el("dd", {}, r.delegations.join(", ") || "—", r.informative ? " · informativo" : ""),
     el("dt", {}, "Punto del temario"), el("dd", {}, r.temarioRaw || r.temario.join(", ") || "—", r.wg && TEMARIO[r.wg] ? " · " + TEMARIO[r.wg] : ""),
     el("dt", {}, "Punto CMR"), el("dd", {}, r.wrc.length ? r.wrc.map((w) => el("button", { class: "chip ai", style: "margin-right:4px", onclick: () => { show("rpc"); selectItem(w); } }, "Punto " + w + " →")) : "—", r.stage ? el("span", { class: "stage " + r.stage, style: "margin-left:6px" }, r.stage) : null),
+    r.stage && (r.grupos.length || r.paises.length) ? [el("dt", {}, r.grupos.length ? "Grupos de apoyo" : "Países"), el("dd", {}, gruposView(r, false), r.grupos.some((g) => g.apoyo.some((x) => x.startsWith("["))) ? el("div", { class: "note" }, "Entre corchetes: apoyo por confirmar.") : null)] : null,
+    vigente && vigente !== r ? [el("dt", {}, "Versión vigente"), el("dd", {}, el("button", { class: "chip ai", onclick: () => openRow(vigente.key) }, (vigente.docNo || vigente.primary.name) + " · R" + (vigente.meeting || "?") + " →"))] : null,
     el("dt", {}, "Carpeta"), el("dd", {}, r.folder || "—"),
     el("dt", {}, "Versiones"), el("dd", {}, r.docs.map((x) => el("button", { class: "chip", style: "margin:0 4px 4px 0", onclick: () => { sideState.tab = "texto"; sideState.docN = x.n; sideState.unit = 1; renderRowSide(); } }, (x.c?.lang || "") + " " + x.ext.slice(1)))),
   ));
@@ -939,14 +988,15 @@ function selectItem(id) {
   const official = rows.filter((r) => /^GT-CMR27/i.test(r.primary.name) || /CITEL\/GT/.test(r.docNo));
   const contribs = rows.filter((r) => !official.includes(r));
   const pc = el("div", { class: "card" }, el("h2", { class: "sec" }, "Avance del CCP.II · Grupo de Trabajo CMR"),
-    el("p", { class: "lead", style: "margin-bottom:0" }, "Documentos del GT-CMR (numeración CITEL/GT/CMR-27) por etapa. Se resalta la revisión más reciente de cada etapa."));
+    el("p", { class: "lead", style: "margin-bottom:0" }, "Documentos del GT-CMR por etapa. Cada número se consolida de reunión en reunión, así que solo se muestra su revisión más reciente, con los países que apoyan cada propuesta (entre corchetes: por confirmar)."));
   const pipe = el("div", { class: "pipeline" });
   for (const [s, label] of STAGES) {
-    const list = official.filter((r) => r.stage === s).sort((a, b) => (b.meeting || 0) - (a.meeting || 0) || revNum(b) - revNum(a));
+    const porSerie = new Map();
+    for (const r of official.filter((r) => r.stage === s && !r.anexo)) { const k = r.serie || r.key; const prev = porSerie.get(k); if (!prev || masReciente(r, prev) < 0) porSerie.set(k, r); }
+    const list = [...porSerie.values()].sort(masReciente);
     const col = el("div", { class: "col" + (list.length ? "" : " empty") }, el("h4", {}, el("span", { class: "stage " + s }, s), label));
     if (!list.length) col.append(el("div", { class: "note" }, "Sin documentos."));
-    list.slice(0, 8).forEach((r, i) => col.append(el("button", { class: "pdoc" + (i === 0 ? " latest" : ""), onclick: () => openRow(r.key) }, el("div", { class: "no" }, (r.docNo || r.primary.name) + " · R" + (r.meeting || "?")), (r.topic ? "Tema " + r.topic + " · " : "") + r.title.slice(0, 110))));
-    if (list.length > 8) col.append(el("div", { class: "note", style: "margin-top:6px" }, `y ${list.length - 8} revisiones anteriores`));
+    list.forEach((r) => col.append(el("button", { class: "pdoc latest", onclick: () => openRow(r.key) }, el("div", { class: "no" }, (r.docNo || r.primary.name) + " · R" + (r.meeting || "?")), (r.topic ? "Tema " + r.topic + " · " : "") + r.title.slice(0, 110), gruposView(r, true))));
     pipe.append(col);
   }
   pc.append(pipe);
