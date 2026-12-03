@@ -10,6 +10,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "exceljs": "^4.4.0",
     "mammoth": "^1.13.0",

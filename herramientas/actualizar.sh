@@ -40,4 +40,12 @@ done
 cp "$TOOLS"/*.mjs "$WORK"/; mkdir -p "$WORK/server"; cp "$TOOLS"/server/*.js "$WORK/server/"
 (cd "$WORK" && RR_JSON="$FUENTES/rr.json" node build-portal.mjs "$MIRROR" "$CACHE" "$OUT")
 cp "$FUENTES/rr1.json" "$OUT/data/rr1.json"
+# Resúmenes analíticos con Claude: solo documentos nuevos o modificados (caché en el proyecto).
+CLAVE_CLAUDE="${CLAVE_CLAUDE:-/mnt/project-files/consulta-cmr27/privado/claude-api.txt}"
+cp "$TOOLS/resumir.mjs" "$WORK"/
+if [[ -s "$CLAVE_CLAUDE" ]]; then
+  (cd "$WORK" && CLAUDE_API_KEY="$(tr -d '[:space:]' < "$CLAVE_CLAUDE")" node resumir.mjs "$OUT" "$CACHE/resumenes.json" --enviar)
+else
+  (cd "$WORK" && node resumir.mjs "$OUT" "$CACHE/resumenes.json")
+fi
 node "$TOOLS/cifrar.mjs" "$OUT/data" "$REPO/sitio/data" "$SECRETS"

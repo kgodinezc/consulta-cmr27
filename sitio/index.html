@@ -427,7 +427,7 @@ function buildRows() {
       meeting: pc.meeting || pick("meeting") || null, delegations: pick("delegations") || [],
       temario: pick("temario") || [], temarioRaw: ((t) => t + ")".repeat(Math.max(0, (t.match(/\(/g) || []).length - (t.match(/\)/g) || []).length)))(pick("temarioRaw") || ""), sgt: pick("sgt") || "",
       wrc: pick("wrcItems") || [], stage: pick("stage") || "", topic: pick("topic") || "",
-      summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", wg: pick("wg") || "",
+      summary: g.docs.map((d) => d.c?.summary).find(Boolean) || "", summaryIA: g.docs.some((d) => d.c?.summaryIA), metodo: pick("metodo") || "", wg: pick("wg") || "",
       informative: !!pick("informative"),
       folder: p.rel.split("/").slice(2, -1).join(" / "),
     });
@@ -724,9 +724,10 @@ function renderRowSide() {
   ));
   body.append(el("div", { class: "label" }, "Resumen"));
   const sumText = ann.resumen || r.summary;
-  body.append(el("p", { style: "margin:6px 0 4px;font-size:14px" }, sumText || "Este documento no trae resumen."));
+  if (r.metodo && !ann.resumen) body.append(el("div", { class: "tags", style: "margin-top:6px" }, el("span", { class: "chip ai" }, "Apoya: " + r.metodo + (r.wrc.length ? " · punto " + r.wrc.join(", ") : ""))));
+  body.append(el("p", { style: "margin:6px 0 4px;font-size:14px" }, sumText || "Este documento todavía no tiene resumen."));
   if (ann.resumen) body.append(el("div", { class: "note" }, "Resumen generado con Claude por " + nameOf(ann.resumenPor) + (ann.resumenFecha ? ", " + fmtDate(ann.resumenFecha) : "")));
-  else if (r.summary) body.append(el("div", { class: "note" }, "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
+  else if (r.summary) body.append(el("div", { class: "note" }, r.summaryIA ? "Resumen analítico generado con Claude a partir del texto del documento y de los métodos CPM del punto." : "Tomado de «Impacto en el sector / Resumen ejecutivo» del documento."));
   if (sample && SH.db) body.append(el("button", { class: "btn ghost small", style: "margin-top:8px", id: "sumBtn", onclick: () => summarizeRow(r) }, sumText ? "Rehacer resumen con Claude" : "Resumir con Claude"));
   body.append(el("div", { class: "label", style: "margin-top:18px" }, "Categoría"));
   const cat = ann.categoria || "";
@@ -771,7 +772,8 @@ async function summarizeRow(r) {
   if (!parts.length) { sideNotice("El texto aún se está cargando; intente en unos segundos."); return; }
   const btn = $("sumBtn"); if (btn) { btn.disabled = true; btn.textContent = "Resumiendo…"; }
   try {
-    const { text } = await sample(`Resume en español, en 2 a 3 oraciones (máximo 70 palabras), de qué trata este documento de la CITEL CCP.II: qué propone o informa, quién lo presenta y su relación con la CMR-27 si la tiene. Solo el resumen, sin encabezados.\n\nDocumento ${r.docNo} — ${r.title}\n\n${parts.join("\n\n").slice(0, 14000)}`, { modelTier: "quick" });
+    const ms = r.wrc.flatMap((id) => methodsFor(id).flatMap((m) => m.methods.map((x) => `Punto ${id} · ${x.name}: ${(x.short || x.detail || "").replace(/\s+/g, " ").slice(0, 300)}`)));
+    const { text } = await sample(`Escriba en español un resumen analítico (máximo 90 palabras) de este documento de la CITEL CCP.II que diga concretamente qué propone o decide. Si trata un punto de la CMR-27 y hay métodos del proyecto de texto CPM, indique qué método apoya o propone; si no hay métodos, describa la propuesta concreta (bandas, servicios, cambios al RR: ADD/MOD/NOC/SUP) y quién apoya u objeta si consta. No use frases genéricas como «el presente documento respalda la labor del Grupo de Trabajo». No invente. Solo el resumen, sin encabezados.\n\nDocumento ${r.docNo} — ${r.title}\nPresentado por: ${r.delegations.join(", ") || "?"}${r.wrc.length ? "\nPuntos CMR-27: " + r.wrc.join(", ") : ""}${ms.length ? "\nMétodos CPM:\n" + ms.join("\n") : ""}\n\n${parts.join("\n\n").slice(0, 14000)}`, { modelTier: "quick" });
     await saveSummary(r.key, text.trim());
   } catch (e) { sideNotice(errText(e)); }
   finally { if (btn) { btn.disabled = false; } }
