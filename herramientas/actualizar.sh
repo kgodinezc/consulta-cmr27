@@ -49,4 +49,6 @@ if [[ -s "$CLAVE_CLAUDE" ]]; then
 else
   (cd "$WORK" && node resumir.mjs "$OUT" "$CACHE/resumenes.json")
 fi
+cp "$TOOLS/regiones.mjs" "$WORK"/
+(cd "$WORK" && node regiones.mjs "$OUT")
 node "$TOOLS/cifrar.mjs" "$OUT/data" "$REPO/sitio/data" "$SECRETS"

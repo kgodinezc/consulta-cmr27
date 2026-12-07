@@ -81,6 +81,7 @@ button.chip{cursor:pointer}
 .chip.cat-revisar{background:var(--rev-soft);color:var(--rev)}
 .chip.cat-cuestionario{background:var(--q-soft);color:var(--q)}
 .stage{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;border-radius:4px;color:#fff}
+.regiones{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}.reg{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);min-width:0}.reg h4{margin:0 0 8px;font-size:13px;letter-spacing:.04em}.regsub{font-weight:600;font-size:12.5px;margin:10px 0 2px}.regpts{margin:4px 0 6px;padding-left:18px;font-size:13px;line-height:1.45}.regpts li{margin:3px 0}.regpts li.n0{list-style:none;margin-left:-18px}.regpts li.n2{margin-left:16px;list-style:circle}.regdoc{margin:0 0 12px}.regsum{font-size:12.5px;color:var(--muted);margin:4px 0 0}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;text-align:left}
 .grupos{margin-top:4px;font-size:12.5px;line-height:1.45}.grupo{margin:2px 0}.grupo .gid{font:600 11px/1 var(--mono);padding:2px 5px;border:1px solid var(--line,#8884);border-radius:4px}.grupo .cambios{color:var(--muted,#888);font-size:12px;margin:2px 0 6px}
 .stage.PV{background:var(--s-pv)}.stage.PP{background:var(--s-pp)}.stage.DIAP{background:var(--s-diap)}.stage.IAP{background:var(--s-iap)}
 :root[data-theme="dark"] .stage, :root:not([data-theme="light"]) .stage{color:#0b1520}
@@ -546,8 +547,8 @@ const getJSON = (u) => window.equipo.datos(u); // datos cifrados; pide el códig
 async function load() {
   const status = $("status");
   try {
-    const [manifest, docs, rr, methods, rr1] = await Promise.all([getJSON("data/manifest.json"), getJSON("data/docs.json"), getJSON("data/rr.json").catch(() => null), getJSON("data/methods.json").catch(() => []), getJSON("data/rr1.json").catch(() => null)]);
-    S.manifest = manifest; S.rr = rr; S.methods = methods; S.rr1 = rr1;
+    const [manifest, docs, rr, methods, rr1, regiones] = await Promise.all([getJSON("data/manifest.json"), getJSON("data/docs.json"), getJSON("data/rr.json").catch(() => null), getJSON("data/methods.json").catch(() => []), getJSON("data/rr1.json").catch(() => null), getJSON("data/regiones.json").catch(() => null)]);
+    S.manifest = manifest; S.rr = rr; S.methods = methods; S.rr1 = rr1; S.regiones = regiones;
     for (const d of docs) S.docs.set(d.n, d);
     buildRows(); fillFilters(); renderKpis(); renderPanel(); renderRpcList(); selectItem(currentItem); renderWGTabs(); renderWG(); renderExamples();
     const built = new Date(manifest.builtAt);
@@ -1007,9 +1008,45 @@ function selectItem(id) {
   if (!contribs.length) cl.append(el("div", { class: "note", style: "padding:8px 0" }, "Sin contribuciones identificadas para este punto."));
   pc.append(cl);
   box.append(pc);
+  box.append(regionesCard(id, official));
   // d) Posición técnica de SUTEL, al final: se redacta después de revisar toda la información anterior.
   box.append(el("div", { class: "card pos", id: "posCard", "data-item": id }));
   renderPosicion(id);
+}
+// Posiciones de las otras regiones (APT, CEPT) junto al estado de la CITEL, en columnas paralelas.
+function regionesCard(id, official) {
+  const R = S.regiones, card = el("div", { class: "card" }, el("h2", { class: "sec" }, "CITEL frente a otras regiones"));
+  if (!R) { card.append(el("p", { class: "note" }, "No se cargaron las posiciones regionales.")); return card; }
+  const fuentes = R.fuentes || [];
+  card.append(el("p", { class: "lead", style: "margin-bottom:0" }, "Estado más reciente del CCP.II al lado de las posiciones preliminares de las otras regiones, tomadas de las presentaciones que hacen al CCP.II (texto original en inglés). Fuentes: ",
+    fuentes.flatMap((f, i) => [i ? " · " : "", el("button", { class: "linkbtn", onclick: () => { const r = S.rows.find((x) => x.docs.some((d) => d.n === (f.anexo || f.n))); if (r) openRow(r.key); } }, f.region + ": doc. " + (f.docNo.match(/\d{4}\/\d{2}/) || [f.docNo])[0] + " (R" + f.meeting + (f.fecha ? ", " + f.fecha : "") + ")")]), "."));
+  const grid = el("div", { class: "regiones" });
+  // CITEL: etapa más alta con sus documentos vigentes.
+  const citel = el("div", { class: "reg" }, el("h4", {}, "CITEL · CCP.II"));
+  const tope = [...STAGES].reverse().map(([s]) => s).find((s) => official.some((r) => r.stage === s && !r.anexo));
+  if (!tope) citel.append(el("div", { class: "note" }, "Sin documentos del GT-CMR para este punto."));
+  else {
+    const porSerie = new Map();
+    for (const r of official.filter((r) => r.stage === tope && !r.anexo)) { const k = r.serie || r.key; const prev = porSerie.get(k); if (!prev || masReciente(r, prev) < 0) porSerie.set(k, r); }
+    for (const r of [...porSerie.values()].sort(masReciente)) citel.append(el("div", { class: "regdoc" },
+      el("button", { class: "linkbtn", onclick: () => openRow(r.key) }, el("span", { class: "stage " + r.stage }, r.stage), " ", (r.docNo || r.primary.name) + " · R" + (r.meeting || "?")),
+      gruposView(r, false)));
+  }
+  grid.append(citel);
+  for (const f of fuentes) {
+    const col = el("div", { class: "reg" }, el("h4", {}, f.region));
+    const x = (R.items[id] || []).find((y) => y.region === f.region);
+    if (!x) col.append(el("div", { class: "note" }, "La presentación de " + f.region + " no trae posición para este punto."));
+    else for (const parte of x.partes) {
+      if (parte.sub) col.append(el("div", { class: "regsub" }, parte.sub));
+      const ul = el("ul", { class: "regpts" });
+      for (const q of parte.puntos) ul.append(linkifyRR(el("li", { class: "n" + q.nivel }, q.t)));
+      col.append(ul);
+    }
+    grid.append(col);
+  }
+  card.append(grid);
+  return card;
 }
 // Posición técnica de SUTEL por punto. Mientras se edita, el borrador vive en POS_EDIT y las actualizaciones periódicas no tocan la tarjeta.
 const POS_EDIT = new Map();
