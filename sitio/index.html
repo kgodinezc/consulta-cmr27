@@ -412,9 +412,9 @@ function highlight(text, terms) {
 function serieDe(name) {
   const m = name.match(/^GT-CMR27-\d{4}-(\d+)-(\d+)(.*?)_+[a-z]{1,2}\s*\.\w+$/i);
   if (!m) return { serie: "", rev: 0, corr: 0, anexo: false };
-  const rest = m[3], sin = rest.replace(/r\d+|p\d+|c\d+/gi, "");
+  const sgt = (m[3].match(/-SGT\d/i) || [""])[0].toUpperCase(), rest = m[3].replace(/-SGT\d/i, ""), sin = rest.replace(/r\d+|p\d+|c\d+/gi, "");
   const tema = ((sin.match(/[a-e]/i) || [""])[0]).toUpperCase();
-  return { serie: m[2] + (tema ? "-" + tema : ""), rev: Number((rest.match(/r(\d+)/i) || [0, 0])[1]), corr: Number((rest.match(/c(\d+)/i) || [0, 0])[1]), anexo: /p\d/i.test(rest) };
+  return { serie: m[2] + (tema ? "-" + tema : "") + sgt, rev: Number((rest.match(/r(\d+)/i) || [0, 0])[1]), corr: Number((rest.match(/c(\d+)/i) || [0, 0])[1]), anexo: /p\d/i.test(rest) };
 }
 const masReciente = (a, b) => (b.meeting || 0) - (a.meeting || 0) || b.rev - a.rev || b.corr - a.corr;
 // Revisión vigente de cada número del GT-CMR (portada, no anexo).
